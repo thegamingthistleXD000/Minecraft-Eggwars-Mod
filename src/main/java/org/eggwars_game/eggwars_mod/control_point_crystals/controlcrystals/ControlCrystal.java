@@ -1,11 +1,13 @@
 package org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals;
 
+import lombok.Getter;
 import net.minecraft.entity.decoration.EndCrystalEntity;
 import net.minecraft.util.math.BlockPos;
-import org.eggwars_game.eggwars_mod.EggwarsEntity;
-import org.eggwars_game.eggwars_mod.EggwarsMatch;
-import org.eggwars_game.eggwars_mod.EggwarsTeam;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsEntity;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsMatch;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsTeam;
 import org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals.Crystals.CrystalComponent;
+import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.Modifier;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,8 +16,11 @@ import java.util.List;
 
 public class ControlCrystal extends EggwarsEntity {
 
-    private final EndCrystalEntity endCrystal;
-    private final List<CrystalComponent> components = new ArrayList<>();
+    @Getter private final EndCrystalEntity endCrystal;
+    @Getter private final List<CrystalComponent> components = new ArrayList<>();
+
+    @Getter private float controlzoneRadius;
+    @Getter private float controlzoneHeight;
 
     public ControlCrystal(EndCrystalEntity endCrystal, EggwarsMatch  match, EggwarsTeam team) {
         super(endCrystal, match, team);
@@ -51,6 +56,7 @@ public class ControlCrystal extends EggwarsEntity {
         return endCrystal.getBlockPos();
     }
 
+    @Override
     public void tick() {
         for (CrystalComponent c : components) {
             c.tick(this);
@@ -63,8 +69,10 @@ public class ControlCrystal extends EggwarsEntity {
         }
     }
 
-    public EndCrystalEntity getEndCrystal() {
-        return endCrystal;
+    public List<Modifier> getModifiers() {
+        return getMatch().modManager.getModifiers().stream()
+                .filter(modifier -> modifier.getControlCrystal() == this)
+                .toList();
     }
 
 }

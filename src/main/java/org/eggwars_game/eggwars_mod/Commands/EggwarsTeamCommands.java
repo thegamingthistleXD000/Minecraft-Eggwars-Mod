@@ -8,15 +8,14 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.entity.Entity;
 import net.minecraft.server.command.ServerCommandSource;
-import net.minecraft.server.command.CommandManager;
 import net.minecraft.command.argument.EntityArgumentType;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 
 import org.eggwars_game.eggwars_mod.Eggwars;
-import org.eggwars_game.eggwars_mod.EggwarsMatch;
-import org.eggwars_game.eggwars_mod.EggwarsTeam;
-import org.eggwars_game.eggwars_mod.EggwarsEntity;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsMatch;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsTeam;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsEntity;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -33,26 +32,60 @@ public class EggwarsTeamCommands {
                 literal("eggwars")
                         .then(literal("team")
 
-                                // /eggwars team create <name>
-                                // /eggwars team create ctx <name>
-                                .then(literal("create")
-                                        .then(argument("name", StringArgumentType.word())
-                                                .executes(ctx -> create(
-                                                        ctx.getSource(),
-                                                        StringArgumentType.getString(ctx, "name"),
-                                                        false
-                                                ))
-                                        )
-                                        .then(literal("ctx")
+                                        // /eggwars team create <name> <colour>
+// /eggwars team create ctx <name> <colour>
+                                        .then(literal("create")
                                                 .then(argument("name", StringArgumentType.word())
                                                         .executes(ctx -> create(
                                                                 ctx.getSource(),
                                                                 StringArgumentType.getString(ctx, "name"),
-                                                                true
+                                                                null,
+                                                                false
                                                         ))
+                                                        .then(argument("colour", StringArgumentType.word())
+                                                                .suggests((ctx, builder) -> {
+                                                                    for (Formatting formatting : Formatting.values()) {
+                                                                        if (formatting.isColor()) {
+                                                                            builder.suggest(formatting.getName());
+                                                                        }
+                                                                    }
+                                                                    return builder.buildFuture();
+                                                                })
+                                                                .executes(ctx -> create(
+                                                                        ctx.getSource(),
+                                                                        StringArgumentType.getString(ctx, "name"),
+                                                                        Formatting.byName(StringArgumentType.getString(ctx, "colour")),
+                                                                        false
+                                                                ))
+                                                        )
+                                                )
+                                                .then(literal("ctx")
+                                                        .then(argument("name", StringArgumentType.word())
+                                                                .executes(ctx -> create(
+                                                                        ctx.getSource(),
+                                                                        StringArgumentType.getString(ctx, "name"),
+                                                                        null,
+                                                                        false
+                                                                ))
+                                                                .then(argument("colour", StringArgumentType.word())
+                                                                        .suggests((ctx, builder) -> {
+                                                                            for (Formatting formatting : Formatting.values()) {
+                                                                                if (formatting.isColor()) {
+                                                                                    builder.suggest(formatting.getName());
+                                                                                }
+                                                                            }
+                                                                            return builder.buildFuture();
+                                                                        })
+                                                                        .executes(ctx -> create(
+                                                                                ctx.getSource(),
+                                                                                StringArgumentType.getString(ctx, "name"),
+                                                                                Formatting.byName(StringArgumentType.getString(ctx, "colour")),
+                                                                                true
+                                                                        ))
+                                                                )
+                                                        )
                                                 )
                                         )
-                                )
 
                                 // /eggwars team remove <team>
                                 // /eggwars team remove ctx <team>
@@ -278,6 +311,7 @@ public class EggwarsTeamCommands {
     private static int create(
             ServerCommandSource source,
             String name,
+            Formatting colour,
             boolean useContext
     ) {
         EggwarsMatch match = requireMatch(source, useContext);
@@ -293,9 +327,13 @@ public class EggwarsTeamCommands {
             return 0;
         }
 
+        if (colour == null) {
+            colour = Formatting.WHITE;
+        }
+
         match.createTeam(
                 name,
-                Formatting.WHITE
+                colour
         );
 
         source.sendFeedback(
@@ -574,6 +612,8 @@ public class EggwarsTeamCommands {
 
         // Replace getTeams() with your actual team collection getter.
         EggwarsMatch match = Eggwars.getMatch(context.getSource().getEntity());
+
+        if (match == null) {return builder.buildFuture();}
 
         match.getTeams().stream()
                 .map(EggwarsTeam::getName)

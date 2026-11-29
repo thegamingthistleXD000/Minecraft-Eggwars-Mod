@@ -5,7 +5,7 @@ import net.minecraft.entity.MovementType;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.Vec3d;
 import org.eggwars_game.eggwars_mod.Eggwars;
-import org.eggwars_game.eggwars_mod.Players.EggwarsPlayer;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;

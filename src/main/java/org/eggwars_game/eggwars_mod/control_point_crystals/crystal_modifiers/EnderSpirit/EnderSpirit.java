@@ -1,47 +1,68 @@
 package org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.EnderSpirit;
 
+import lombok.Getter;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.Box;
-import org.eggwars_game.eggwars_mod.EggwarsEntity;
-import org.eggwars_game.eggwars_mod.EggwarsMatch;
-import org.eggwars_game.eggwars_mod.EggwarsTeam;
-import org.eggwars_game.eggwars_mod.Players.EggwarsPlayer;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsEntity;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsMatch;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsTeam;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsPlayer;
 import org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals.ControlCrystal;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.Modifier;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.modifiers;
+import org.eggwars_game.eggwars_mod.modThings.Entities.EnderSpiritEntity;
+import org.eggwars_game.eggwars_mod.modThings.Entities.ModEntities;
 
 import java.util.*;
 
 public class EnderSpirit extends Modifier {
 
+
+    @Override public List<? extends Enum<?>> getAvailableModes() {
+        return List.of(Mode.values());
+    }
+    @Override public Enum<?> getCurrentMode() {
+        return mode;
+    }
+    @Override public void setMode(Enum<?> mode) {this.mode = (Mode) mode;}
+
     public enum Mode {
-        Heal,
-        Beam
+        HEAL,
+        BEAM
     }
 
-    private Mode mode = Mode.Heal;
+    private Mode mode = Mode.HEAL;
 
-    private final int maxTargets = 2;
+    @Override public int getMaxLevel() {return 7;}
 
-    private final float strength = 2.0f;
+    private int maxTargets = 2;
 
-    private final float range = 15.0f;
+    private float strength = 2.0f;
+    private float range = 15.0f;
 
-    private final int healInterval = 20;
-    private final int beamInterval = 20;
+    private final int healInterval = 120;
+    private final int beamInterval = 120;
+    @Getter private int beamWarmupTime = 120;
 
-    private final Map<EggwarsEntity, Integer> beamTicks = new HashMap<>();
-
-    private ServerWorld world;
+    @Getter private final Map<EggwarsEntity, Integer> beamTicks = new HashMap<>();
+    @Getter private final EnderSpiritEntity spiritEntity;
 
     public EnderSpirit(ControlCrystal crystal, EggwarsPlayer player) {
         super(crystal.getPosition(), modifiers.mods.EnderSpirit, player);
 
         this.controlCrystal = crystal;
-        this.world = (ServerWorld) crystal.getEndCrystal().getWorld();
+
+        spiritEntity = new EnderSpiritEntity(
+                ModEntities.ENDER_SPIRIT,
+                world,
+                this
+        );
+
+        spiritEntity.setAnchor(controlCrystal.getPosition());
+
+        world.spawnEntity(spiritEntity);
     }
 
     @Override
@@ -50,17 +71,9 @@ public class EnderSpirit extends Modifier {
         match.spiritManager.addModifier(() -> this, getPosition());
     }
 
-    public void setMode(Mode mode) {
-        this.mode = mode;
-        beamTicks.clear();
-    }
-
-    public Mode getMode() {
-        return mode;
-    }
 
     public void heal(EggwarsEntity eggtarget) {
-        if (mode != Mode.Heal) return;
+        if (mode != Mode.HEAL) return;
 
         LivingEntity target = checkLivingEntity(eggtarget);
 
@@ -71,7 +84,7 @@ public class EnderSpirit extends Modifier {
     }
 
     public void beam(EggwarsEntity eggtarget) {
-        if (mode != Mode.Beam) return;
+        if (mode != Mode.BEAM) return;
 
         LivingEntity target = checkLivingEntity(eggtarget);
 
@@ -92,7 +105,7 @@ public class EnderSpirit extends Modifier {
                 : null;
     }
 
-    private List<EggwarsEntity> findTargets() {
+    public List<EggwarsEntity> findTargets() {
 
         Box box = new Box(
                 position.getX() - range,
@@ -117,18 +130,20 @@ public class EnderSpirit extends Modifier {
                         .toList()
         );
 
+
+
         targets.sort(Comparator.comparingDouble(
                 e -> e.getEntity().squaredDistanceTo(position.toCenterPos())
         ));
 
-        int limit = mode == Mode.Heal ? maxTargets : 1;
+        int limit = mode == Mode.HEAL ? maxTargets : 1;
 
         return targets.subList(0, Math.min(limit, targets.size()));
     }
 
     private boolean validTarget(EggwarsEntity entity) {
         EggwarsTeam targetTeam = entity.getTeam();
-        return (mode == Mode.Heal) == (targetTeam == team);
+        return (mode == Mode.HEAL) == (targetTeam == team);
     }
 
     @Override
@@ -147,7 +162,7 @@ public class EnderSpirit extends Modifier {
 
     private void tickTarget(EggwarsEntity target) {
 
-        int interval = mode == Mode.Heal
+        int interval = mode == Mode.HEAL
                 ? healInterval
                 : beamInterval;
 
@@ -155,16 +170,21 @@ public class EnderSpirit extends Modifier {
 
         if (ticks >= interval) {
 
-            if (mode == Mode.Heal) {
-                heal(target);
+            useModifier(target);
 
-            } else {
-                beam(target);
-            }
-
-            ticks = 0;
+            ticks = -10;
         }
 
         beamTicks.put(target, ticks);
+    }
+
+    private void useModifier(EggwarsEntity target) {
+
+        if (mode == Mode.HEAL) {
+            heal(target);
+        } else {
+            beam(target);
+        }
+
     }
 }

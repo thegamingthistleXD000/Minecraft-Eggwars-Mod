@@ -1,10 +1,17 @@
 package org.eggwars_game.eggwars.client;
 
 import lombok.Getter;
+import lombok.Setter;
 import net.fabricmc.api.ClientModInitializer;
-import org.eggwars_game.eggwars.client.Renderers.CrystalRayRenderer;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import org.eggwars_game.eggwars.client.Gameplay.ClientEggwarsMatch;
+import org.eggwars_game.eggwars.client.Gameplay.ClientEggwarsPlayer;
+import org.eggwars_game.eggwars.client.Gameplay.ClientEggwarsTeam;
+import org.eggwars_game.eggwars.client.Renderers.*;
 import org.eggwars_game.eggwars.client.network.ClientNetworkRegistry;
+import org.eggwars_game.eggwars_mod.modThings.Entities.ModEntities;
 
+import java.util.ArrayList;
 import java.util.UUID;
 
 public class EggwarsClient implements ClientModInitializer {
@@ -14,12 +21,40 @@ public class EggwarsClient implements ClientModInitializer {
 
 
     @Getter static ClientEggwarsPlayer player;
-    @Getter static ClientEggwarsMatch match;
+    @Getter @Setter static ClientEggwarsMatch match;
+    @Getter @Setter static ArrayList<ClientEggwarsMatch> matches = new ArrayList<>();
+
+    public static void addMatch(ClientEggwarsMatch match) {
+        matches.add(match);
+    }
+
+    public static void removeMatch(UUID matchId) {
+        matches.removeIf(match -> match.getId().equals(matchId));
+    }
+
+    public static ClientEggwarsMatch getMatch(UUID matchId) {
+        return matches.stream()
+                .filter(match -> match.getId().equals(matchId))
+                .findFirst()
+                .orElse(null);
+    }
 
     @Override
     public void onInitializeClient() {
         ClientNetworkRegistry.register();
         CrystalRayRenderer.register();
+        PearlBarrierRenderer.register();
+        ControlCrystalBeamRenderer.register();
+        ForceFieldRenderer.register();
+        FloatingPlacementRenderer.register();
+        ChorusWarpRenderer.register();
+
+        EggwarsClientTick.register();
+        EntityRendererRegistry.register(
+                ModEntities.ENDER_SPIRIT,
+                EnderSpiritEntityRenderer::new
+        );
+
 
     }
 
@@ -44,5 +79,6 @@ public class EggwarsClient implements ClientModInitializer {
         player = null;
         match = null;
     }
+
 
 }

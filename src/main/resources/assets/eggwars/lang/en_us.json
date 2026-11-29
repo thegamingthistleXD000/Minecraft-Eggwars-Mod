@@ -1,0 +1,11 @@
+
+{
+    "item.eggwars.ender_shard" : "Ender Shard",
+    "item.eggwars.cobweb_arrow" : "Cobweb Arrow",
+    "item.eggwars.sponge_arrow" : "Sponge Arrow",
+    "item.eggwars.milk_ball" : "Milk ball",
+    "item.eggwars.end_omen_potion" : "End omen potion",
+    
+    "enchantment.eggwars.floating": "Floating"
+
+}

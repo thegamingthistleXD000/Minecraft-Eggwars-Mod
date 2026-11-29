@@ -6,9 +6,14 @@ import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.Vec3d;
-import org.eggwars_game.eggwars.client.ClientCrystalRay;
-import org.eggwars_game.eggwars.client.EggwarsClient;
+import org.eggwars_game.eggwars.client.*;
+import org.eggwars_game.eggwars.client.Gameplay.ClientControlCrystal;
+import org.eggwars_game.eggwars.client.Gameplay.ClientCrystalRay;
+import org.eggwars_game.eggwars.client.Gameplay.ClientEggwarsMatch;
+import org.eggwars_game.eggwars.client.Gameplay.ClientEggwarsTeam;
 import org.joml.Vector3f;
+
+import java.util.Objects;
 
 
 public class CrystalRayRenderer {
@@ -17,7 +22,8 @@ public class CrystalRayRenderer {
     private static final int SEGMENTS = 240;
     private static final double TURNS = 12.0;
 
-    private CrystalRayRenderer() {}
+    private CrystalRayRenderer() {
+    }
 
     public static void register() {
         WorldRenderEvents.AFTER_ENTITIES.register(context -> {
@@ -41,7 +47,7 @@ public class CrystalRayRenderer {
             );
 
             VertexConsumer vertices =
-                    context.consumers().getBuffer(RenderLayer.getLines());
+                    Objects.requireNonNull(context.consumers()).getBuffer(RenderLayer.getLines());
 
             long worldTime = client.world.getTime();
 
@@ -66,8 +72,15 @@ public class CrystalRayRenderer {
             ClientCrystalRay ray,
             long worldTime
     ) {
-        Vec3d start = ray.from().toCenterPos();
-        Vec3d end = ray.to().toCenterPos();
+
+        ClientEggwarsMatch match = EggwarsClient.getMatch();
+        ClientControlCrystal from = match.getControlCrystal(ray.fromCrystalId());
+        ClientControlCrystal to = match.getControlCrystal(ray.toCrystalId());
+
+        ClientEggwarsTeam team = match.getTeam(from.teamId());
+
+        Vec3d start = from.position().toCenterPos();
+        Vec3d end = to.position().toCenterPos();
 
         Vec3d direction = end.subtract(start);
 
@@ -90,11 +103,12 @@ public class CrystalRayRenderer {
 
         Vector3f normal = new Vector3f(0, 1, 0);
 
-        int color = ray.color();
+        int color = raycolour(ray);
 
         int red = (color >> 16) & 255;
         int green = (color >> 8) & 255;
         int blue = color & 255;
+
 
         Vec3d previous = null;
 
@@ -114,23 +128,35 @@ public class CrystalRayRenderer {
             if (previous != null) {
 
                 vertices.vertex(
-                        entry.getPositionMatrix(),
-                        (float) previous.x,
-                        (float) previous.y,
-                        (float) previous.z
-                ).color(red, green, blue, 255)
-                 .normal(normal.x, normal.y, normal.z);
+                                entry.getPositionMatrix(),
+                                (float) previous.x,
+                                (float) previous.y,
+                                (float) previous.z
+                        ).color(red, green, blue, 255)
+                        .normal(normal.x, normal.y, normal.z);
 
                 vertices.vertex(
-                        entry.getPositionMatrix(),
-                        (float) point.x,
-                        (float) point.y,
-                        (float) point.z
-                ).color(red, green, blue, 255)
-                 .normal(normal.x, normal.y, normal.z);
+                                entry.getPositionMatrix(),
+                                (float) point.x,
+                                (float) point.y,
+                                (float) point.z
+                        ).color(red, green, blue, 255)
+                        .normal(normal.x, normal.y, normal.z);
             }
 
             previous = point;
         }
     }
+
+    private static int raycolour(ClientCrystalRay ray) {
+        ClientEggwarsMatch match = EggwarsClient.getMatch();
+        ClientEggwarsTeam team = match.getTeam(match.getControlCrystal(ray.fromCrystalId()).teamId());
+
+        if (team == null || team.colour().getColorValue() == null) {
+            return 0xFFFFFF;
+        }
+
+        return team.colour().getColorValue();
+    }
+
 }

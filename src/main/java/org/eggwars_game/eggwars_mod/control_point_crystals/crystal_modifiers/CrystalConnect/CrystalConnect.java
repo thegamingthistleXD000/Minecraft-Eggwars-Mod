@@ -8,12 +8,14 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
-import org.eggwars_game.eggwars_mod.EggwarsMatch;
-import org.eggwars_game.eggwars_mod.Players.EggwarsPlayer;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsMatch;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsPlayer;
 import org.eggwars_game.eggwars_mod.Utils.RayCast;
 import org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals.ControlCrystal;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.Modifier;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.modifiers;
+
+import java.util.*;
 
 
 public class CrystalConnect extends Modifier {
@@ -24,7 +26,8 @@ public class CrystalConnect extends Modifier {
         match.connectManager.addModifier(() -> this, getPosition());
     }
 
-    private boolean pathisclear = true;
+    @Getter private boolean pathisclear = true;
+
     public CrystalConnect(EggwarsPlayer player, ControlCrystal ccA, ControlCrystal ccB) {
         super(ccB.getPosition(), modifiers.mods.CrystalConnect, player);
         linkedCrystalreciever = ccA;
@@ -33,6 +36,7 @@ public class CrystalConnect extends Modifier {
 
     }
 
+    @Override public int getMaxLevel() {return 7;}
 
     @Override
     public void tick() {
@@ -40,8 +44,26 @@ public class CrystalConnect extends Modifier {
 
     }
 
+    @Override public List<? extends Enum<?>> getAvailableModes() {
+        return List.of(Mode.values());
+    }
+
+    @Override public Enum<?> getCurrentMode() {
+        return mode;
+    }
+
+    @Override public void setMode(Enum<?> mode) {
+        this.mode = (Mode) mode;
+        onModeChange();
+    }
+
+
+    public void onModeChange(){
+            match.CheckNewControlZones(this);
+    }
+
     public enum Mode {Fast_Travel, Control_Zone}
-    @Setter @Getter private Mode mode;
+    @Setter @Getter private Mode mode = Mode.Fast_Travel;
 
     private final ControlCrystal linkedCrystalsender;
     private final ControlCrystal linkedCrystalreciever;
@@ -121,6 +143,76 @@ public class CrystalConnect extends Modifier {
                 ))
         ) <= 1;
     }
+
+
+
+
+    public static List<List<ControlCrystal>> findCrystalLoops(
+            Collection<CrystalConnect> connections, ControlCrystal target
+    ) {
+        Map<ControlCrystal, Set<ControlCrystal>> graph = new HashMap<>();
+
+        for (CrystalConnect connection : connections) {
+            graph.computeIfAbsent(connection.getFrom(), k -> new HashSet<>())
+                    .add(connection.getTo());
+        }
+
+        List<List<ControlCrystal>> loops = new ArrayList<>();
+        Set<Set<ControlCrystal>> found = new HashSet<>();
+
+        for (ControlCrystal start : graph.keySet()) {
+            findLoopsDFS(
+                    start,
+                    start,
+                    target,
+                    graph,
+                    new ArrayList<>(),
+                    new HashSet<>(),
+                    loops,
+                    found
+            );
+        }
+
+        return loops;
+    }
+
+    public static void findLoopsDFS(
+            ControlCrystal start,
+            ControlCrystal target,
+            ControlCrystal current,
+            Map<ControlCrystal, Set<ControlCrystal>> graph,
+            List<ControlCrystal> path,
+            Set<ControlCrystal> visited,
+            List<List<ControlCrystal>> loops,
+            Set<Set<ControlCrystal>> found
+    ) {
+        path.add(current);
+        visited.add(current);
+
+        if (current.equals(target)) {
+            if (path.size() >= 2) {
+                Set<ControlCrystal> loop = new HashSet<>(path);
+
+                if (found.add(loop)) {
+                    loops.add(new ArrayList<>(path));
+                }
+            }
+        } else {
+            for (ControlCrystal next : graph.getOrDefault(current, Set.of())) {
+                if (!visited.contains(next)) {
+                    findLoopsDFS(
+                            start, target, next, graph,
+                            path, visited, loops, found
+                    );
+                }
+            }
+        }
+
+        path.removeLast();
+        visited.remove(current);
+    }
+
+    
 
 
 }

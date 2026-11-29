@@ -1,10 +1,10 @@
 {
   "required": true,
   "minVersion": "0.8",
-  "package": "org.eggwars_game.mixin",
+  "package": "org.eggwars_game.eggwars.client.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-
+    "MinecraftClientMixin"
   ],
   "injectors": {
     "defaultRequire": 1
