@@ -3,6 +3,8 @@ package org.eggwars_game.eggwars_mod;
 import lombok.Getter;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
@@ -12,10 +14,16 @@ import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import org.eggwars_game.eggwars_mod.Commands.Eggwars_Commands;
-import org.eggwars_game.eggwars_mod.Players.EggwarsPlayer;
-import org.eggwars_game.eggwars_mod.new_items_and_functionalities.Blocks.ModBlocks;
-import org.eggwars_game.eggwars_mod.new_items_and_functionalities.Entities.ModEntities;
-import org.eggwars_game.eggwars_mod.new_items_and_functionalities.Items.ModItems;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsEntity;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsMatch;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsPlayer;
+import org.eggwars_game.eggwars_mod.Utils.BeamTargetDataHandler;
+import org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals.ControlCrystal;
+import org.eggwars_game.eggwars_mod.modThings.Blocks.ModBlocks;
+import org.eggwars_game.eggwars_mod.modThings.Entities.EnderSpiritEntity;
+import org.eggwars_game.eggwars_mod.modThings.Entities.ModEntities;
+import org.eggwars_game.eggwars_mod.modThings.Entities.ModifierEntity;
+import org.eggwars_game.eggwars_mod.modThings.Items.ModItems;
 import org.eggwars_game.network.NetworkRegistry;
 import org.eggwars_game.network.ServerNetworkSender;
 import org.slf4j.Logger;
@@ -23,6 +31,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
 
 public class Eggwars implements ModInitializer {
@@ -56,9 +65,35 @@ public class Eggwars implements ModInitializer {
         EggwarsTick.register();
 
         NetworkRegistry.register();
+        BeamTargetDataHandler.register();
+
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            System.out.println("server started eggwars");
+            matches.keySet().removeIf(Objects::isNull);
+        });
+
+        EggwarsEntitiesCleanup();
+
+
 
     }
 
+
+    void EggwarsEntitiesCleanup() {
+        ServerChunkEvents.CHUNK_LOAD.register((world, chunk) -> {
+
+
+            for (Entity entity : world.iterateEntities()) { // optimize
+                if (entity instanceof ModifierEntity modifierEntity
+                        && modifierEntity.getModifier() == null) {
+
+                    modifierEntity.discard();
+                }
+            }
+        });
+
+
+    }
 
 
 
@@ -103,6 +138,7 @@ public class Eggwars implements ModInitializer {
         match.addEntity(entity, null);
 
         if (entity instanceof ServerPlayerEntity serverPlayerEntity) {
+            ServerNetworkSender.sendAddMatch(serverPlayerEntity, match);
             ServerNetworkSender.sendAddToMatch(serverPlayerEntity, match);
 
         }
@@ -115,6 +151,9 @@ public class Eggwars implements ModInitializer {
 
         if (entity instanceof EggwarsPlayer eggwarsPlayer) {
             ServerNetworkSender.sendRemoveFromMatch(eggwarsPlayer);
+        }
+        if (entity instanceof ControlCrystal controlCrystal){
+            controlCrystal.breakCrystal();
         }
         return match.removeEntity(entity);
 

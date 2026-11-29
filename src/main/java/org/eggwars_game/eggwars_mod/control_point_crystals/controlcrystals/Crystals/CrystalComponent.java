@@ -2,11 +2,17 @@ package org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals.Crys
 
 import org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals.ControlCrystal;
 
-public interface CrystalComponent {
-    default void tick(ControlCrystal crystal) {
+public abstract class CrystalComponent {
+
+    ControlCrystal crystal;
+    protected CrystalComponent(ControlCrystal crystal){
+        this.crystal = crystal;
     }
 
-    default void onBreak(ControlCrystal crystal) {
+    public void tick(ControlCrystal crystal) {
+    }
+
+    public void onBreak(ControlCrystal crystal) {
     }
 
 }

@@ -1,9 +1,9 @@
 package org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.CrystalConnect;
 
 import net.minecraft.entity.player.PlayerEntity;
-import org.eggwars_game.eggwars_mod.EggwarsMatch;
-import org.eggwars_game.eggwars_mod.EggwarsTeam;
-import org.eggwars_game.eggwars_mod.Players.EggwarsPlayer;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsMatch;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsTeam;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsPlayer;
 
 
 public class FastTravelState {
@@ -22,6 +22,9 @@ public class FastTravelState {
         boolean fastTravel = false;
 
         for (CrystalConnect connect : match.connectManager.getModifiers()) {
+            if (connect.getMode() != CrystalConnect.Mode.Fast_Travel) return;
+            if (!connect.isPathisclear()) return;
+            
             if (connect.isInCrystalRay(player)) {
                 fastTravel = true;
                 break;

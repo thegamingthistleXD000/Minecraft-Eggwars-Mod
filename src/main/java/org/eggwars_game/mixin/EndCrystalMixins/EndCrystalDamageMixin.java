@@ -4,7 +4,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.decoration.EndCrystalEntity;
 import org.eggwars_game.eggwars_mod.Eggwars;
-import org.eggwars_game.eggwars_mod.EggwarsMatch;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsMatch;
 import org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals.ControlCrystal;
 import org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals.Crystals.IndestructibleCrystal;
 import org.spongepowered.asm.mixin.Mixin;
@@ -35,6 +35,13 @@ public class EndCrystalDamageMixin {
                 && attacker.getCommandTags().contains("eggwars_god")) {
             return;
         }
+
+        EggwarsMatch attackermatch = Eggwars.getMatch(attacker);
+        if (attackermatch == null) {
+            cir.setReturnValue(false);
+            return;
+        }
+
 
         if (attacker != null
                 && (cc.getTeam() == Eggwars.getMatch(attacker).getEggwarsEntity(attacker).getTeam()

@@ -3,7 +3,9 @@ package org.eggwars_game.mixin.EggwarsEntityMixins;
 import net.minecraft.entity.Entity;
 import net.minecraft.server.world.ServerWorld;
 import org.eggwars_game.eggwars_mod.Eggwars;
-import org.eggwars_game.eggwars_mod.EggwarsMatch;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsEntity;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsMatch;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -23,6 +25,9 @@ public class EntityRemoveMixin {
         EggwarsMatch match = Eggwars.getMatch(entity);
         if (match == null) return;
 
+        EggwarsEntity eggwarsEntity = match.getEggwarsEntity(entity);
+        if (eggwarsEntity instanceof EggwarsPlayer) return;
         Eggwars.removeFromMatch(match.getEggwarsEntity(entity));
+
     }
 }

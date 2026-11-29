@@ -1,106 +1,124 @@
 package org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals.Crystals;
 
+import lombok.Getter;
+import lombok.Setter;
+import net.minecraft.entity.ItemEntity;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.util.math.Box;
+import org.eggwars_game.eggwars_mod.Utils.NBTUtils;
 import org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals.ControlCrystal;
 
-public class ResourceCrystal implements CrystalComponent {
+@Getter @Setter
+public class ResourceCrystal extends CrystalComponent {
 
-    // seconds per resource
-    float iron_rate;
-    float diamond_rate;
-    float gold_rate;
-    float emerald_rate;
+    // Seconds per resource
+    @Setter private float iron_rate = 0;
+    @Setter private float gold_rate = 0;
+    @Setter private float diamond_rate = 0;
+    @Setter private float emerald_rate = 0;
 
-    // internal timers (ticks)
+    // Internal timers (ticks)
     private int ironTimer = 0;
     private int goldTimer = 0;
     private int diamondTimer = 0;
     private int emeraldTimer = 0;
 
-    public ResourceCrystal(float iron, float gold, float diamond, float emerald) {
-        this.iron_rate = iron;
-        this.gold_rate = gold;
-        this.diamond_rate = diamond;
-        this.emerald_rate = emerald;
+    public ResourceCrystal(ControlCrystal crystal) {
+        super(crystal);
+
     }
 
-    public void setIron_rate(float iron_rate) {this.iron_rate = iron_rate;}
-    public void setGold_rate(float gold_rate) {this.gold_rate = gold_rate;}
-    public void setDiamond_rate(float diamond_rate) {this.diamond_rate = diamond_rate;}
-    public void setEmerald_rate(float emerald_rate) {this.emerald_rate = emerald_rate;}
+    private boolean shouldGenerate(float rate, int timer) {return rate > 0 && timer >= Math.max(1, Math.round(rate * 20));}
 
-    public void spawnResource(ControlCrystal crystal, net.minecraft.item.Item res) {
-        var world = crystal.getEndCrystal().getWorld();
+    public void spawnResource(ControlCrystal crystal, Item resource) {
+        var entity = crystal.getEndCrystal();
+        var world = entity.getWorld();
 
         if (world.isClient()) return;
 
-        var entity = crystal.getEndCrystal();
-
-        net.minecraft.entity.ItemEntity drop = new net.minecraft.entity.ItemEntity(
+        ItemEntity drop = new ItemEntity(
                 world,
                 entity.getX(),
                 entity.getY() + 1.2,
                 entity.getZ(),
-                new net.minecraft.item.ItemStack(res)
+                new ItemStack(resource)
         );
 
-        // tag so we know this item came from THIS crystal
-//        drop.getPersistentData().putUuid(
-//                "CrystalOwner",
-//                entity.getUuid()
-//        );
+        NBTUtils.set(drop, "CrystalOwner", entity.getUuidAsString());
 
         drop.setNeverDespawn();
         world.spawnEntity(drop);
     }
 
     @Override
-    public void onBreak(ControlCrystal crystal) {
-        var world = crystal.getEndCrystal().getWorld();
-        var pos = crystal.getEndCrystal().getBlockPos();
+    public void tick(ControlCrystal crystal) {
+        if (crystal.getEndCrystal().getWorld().isClient()) return;
 
-        net.minecraft.util.math.Box box = new net.minecraft.util.math.Box
-                (pos.getX() - 1, pos.getY() - 1, pos.getZ() - 1,
-                        pos.getX() + 1, pos.getY() + 1, pos.getZ() + 1);
+        if (iron_rate > 0) {
+            ironTimer++;
+            if (shouldGenerate(iron_rate, ironTimer)) {
+                ironTimer -= Math.max(1, Math.round(iron_rate * 20));
+                spawnResource(crystal, Items.IRON_INGOT);
+            }
+        }
 
-//        var items = world.getEntitiesByClass(
-//                net.minecraft.entity.ItemEntity.class,
-//                box,
-//                item -> item.getPersistentData().containsUuid("CrystalOwner")
-//                        && item.getPersistentData().getUuid("CrystalOwner")
-//                        .equals(crystal.getEndCrystal().getUuid())
-//        );
-//
-//        for (var item : items) {
-//            item.discard();
-//        }
+        if (gold_rate > 0) {
+            goldTimer++;
+            if (shouldGenerate(gold_rate, goldTimer)) {
+                goldTimer -= Math.max(1, Math.round(gold_rate * 20));
+                spawnResource(crystal, Items.GOLD_INGOT);
+            }
+        }
+
+        if (diamond_rate > 0) {
+            diamondTimer++;
+            if (shouldGenerate(diamond_rate, diamondTimer)) {
+                diamondTimer -= Math.max(1, Math.round(diamond_rate * 20));
+                spawnResource(crystal, Items.DIAMOND);
+            }
+        }
+
+        if (emerald_rate > 0) {
+            emeraldTimer++;
+            if (shouldGenerate(emerald_rate, emeraldTimer)) {
+                emeraldTimer -= Math.max(1, Math.round(emerald_rate * 20));
+                spawnResource(crystal, Items.EMERALD);
+            }
+        }
     }
 
     @Override
-    public void tick(ControlCrystal crystal) {
-        ironTimer++;
-        goldTimer++;
-        diamondTimer++;
-        emeraldTimer++;
+    public void onBreak(ControlCrystal crystal) {
+        var entity = crystal.getEndCrystal();
+        var world = entity.getWorld();
+        var pos = entity.getBlockPos();
 
-        // convert seconds -> ticks (20 ticks = 1 second)
-        if (iron_rate > 0 && ironTimer >= (int) (iron_rate * 20)) {
-            ironTimer = 0;
-            spawnResource(crystal, net.minecraft.item.Items.IRON_INGOT);
-        }
+        if (world.isClient()) return;
 
-        if (gold_rate > 0 && goldTimer >= (int) (gold_rate * 20)) {
-            goldTimer = 0;
-            spawnResource(crystal, net.minecraft.item.Items.GOLD_INGOT);
-        }
+        Box box = new Box(
+                pos.getX() - 1,
+                pos.getY() - 1,
+                pos.getZ() - 1,
+                pos.getX() + 2,
+                pos.getY() + 2,
+                pos.getZ() + 2
+        );
 
-        if (diamond_rate > 0 && diamondTimer >= (int) (diamond_rate * 20)) {
-            diamondTimer = 0;
-            spawnResource(crystal, net.minecraft.item.Items.DIAMOND);
-        }
+        String crystalId = entity.getUuidAsString();
 
-        if (emerald_rate > 0 && emeraldTimer >= (int) (emerald_rate * 20)) {
-            emeraldTimer = 0;
-            spawnResource(crystal, net.minecraft.item.Items.EMERALD);
+        var items = world.getEntitiesByClass(
+                ItemEntity.class,
+                box,
+                item -> crystalId.equals(
+                        NBTUtils.getString(item, "CrystalOwner")
+                )
+        );
+
+        for (ItemEntity item : items) {
+            item.discard();
         }
     }
+
 }

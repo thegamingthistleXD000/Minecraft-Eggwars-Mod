@@ -7,9 +7,10 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
-import org.eggwars_game.eggwars_mod.EggwarsEntity;
-import org.eggwars_game.eggwars_mod.EggwarsMatch;
-import org.eggwars_game.eggwars_mod.Players.EggwarsPlayer;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsEntity;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsMatch;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsPlayer;
+import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.EnderSpirit.EnderSpirit;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.Modifier;
 
 import net.minecraft.entity.Entity;
@@ -39,8 +40,21 @@ public class ForceField extends Modifier
         match.fieldManager.addModifier(() -> this, getPosition());
     }
 
+
+    @Override public List<? extends Enum<?>> getAvailableModes() {
+        return List.of(Mode.values());
+    }
+    @Override public Enum<?> getCurrentMode() {
+        return mode;
+    }
+    @Override public void setMode(Enum<?> mode) {this.mode = (Mode) mode;
+    }
     public enum Mode {Repel, Pull, Mining_Fatigue, Ally_Buffs}
     private Mode mode;
+
+    @Override public int getMaxLevel() {return 3;}
+
+
     Direction facing;
 
     public ForceField(BlockPos position, EggwarsPlayer player, Direction facing)
@@ -54,7 +68,6 @@ public class ForceField extends Modifier
     private float Effect_Strength;
 
     private final float softening = 2f;
-    private final float factor = 1;
 
     private float range = 20;
     private float radius = 10;
@@ -72,14 +85,20 @@ public class ForceField extends Modifier
         Vec3d origin = Vec3d.ofCenter(position);
 
         double distance = target.getPos().distanceTo(origin);
-        double force = Force_Strength * factor
+        double forcePercentage = Force_Strength * softening
                 / (distance * distance + softening);
+        forcePercentage = Math.clamp(forcePercentage, 0, 1);
 
-        if (mode == Mode.Repel) {
-            target.addVelocity(direction.multiply(force));
-        } else if (mode == Mode.Pull) {
-            target.addVelocity(direction.multiply(-force));
-        }
+        Vec3d forceDirection = mode == Mode.Repel
+                ? direction
+                : direction.multiply(-1);
+
+        double velocityAlongForce = target.getVelocity().dotProduct(forceDirection);
+        double opposingVelocity = Math.max(0, -velocityAlongForce);
+
+        target.addVelocity(
+                forceDirection.multiply(opposingVelocity * forcePercentage)
+        );
     }
 
     void addEffect(EggwarsEntity eggtarget) {

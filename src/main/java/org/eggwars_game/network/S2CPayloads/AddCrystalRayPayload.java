@@ -13,9 +13,9 @@ import java.util.UUID;
 public record AddCrystalRayPayload(
 
         UUID connectionId,
-        BlockPos from,
-        BlockPos to,
-        int color
+        UUID fromCrystalId,
+        UUID toCrystalId
+
 ) implements CustomPayload {
 
     public static final Id<AddCrystalRayPayload> ID =
@@ -25,12 +25,10 @@ public record AddCrystalRayPayload(
             PacketCodec.tuple(
                     Uuids.PACKET_CODEC,
                     AddCrystalRayPayload::connectionId,
-                    BlockPos.PACKET_CODEC,
-                    AddCrystalRayPayload::from,
-                    BlockPos.PACKET_CODEC,
-                    AddCrystalRayPayload::to,
-                    PacketCodecs.INTEGER,
-                    AddCrystalRayPayload::color,
+                    Uuids.PACKET_CODEC,
+                    AddCrystalRayPayload::fromCrystalId,
+                    Uuids.PACKET_CODEC,
+                    AddCrystalRayPayload::toCrystalId,
                     AddCrystalRayPayload::new
             );
 
