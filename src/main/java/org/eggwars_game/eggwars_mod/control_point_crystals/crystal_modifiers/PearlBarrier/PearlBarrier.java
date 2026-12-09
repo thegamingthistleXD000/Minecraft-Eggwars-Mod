@@ -1,20 +1,19 @@
 package org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.PearlBarrier;
 
+import lombok.Getter;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
-import org.eggwars_game.eggwars_mod.Eggwars;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsMatch;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsPlayer;
 import org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals.ControlCrystal;
-import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.EnderSpirit.EnderSpirit;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.Modifier;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.modifiers;
+import org.eggwars_game.eggwars_mod.modThings.Entities.ModifierEntities.PearlBarrierEntity;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -30,10 +29,15 @@ public class PearlBarrier extends Modifier {
 
     @Override public int getMaxLevel() {return 7;}
 
+    @Getter private PearlBarrierEntity barrierEntity;
+
     @Override
     public void register(EggwarsMatch match) {
         super.register(match);
         match.barrierManager.addModifier(() -> this, getPosition());
+
+        barrierEntity = (PearlBarrierEntity) spawnModifierEntity();
+        barrierEntity.setAnchor(controlCrystal.getPosition());
     }
 
     public PearlBarrier(ControlCrystal crystal, EggwarsPlayer player) {
@@ -42,7 +46,7 @@ public class PearlBarrier extends Modifier {
     }
 
 
-    float boxSize = 3;
+    @Getter float boxSize = 1.5F;
 
     public void deflectProjectile(ProjectileEntity projectile) {
         Entity owner = projectile.getOwner();
@@ -50,7 +54,7 @@ public class PearlBarrier extends Modifier {
         Vec3d velocity = projectile.getVelocity();
         if (velocity.lengthSquared() == 0) return;
 
-        projectile.setVelocity(velocity.negate());
+        projectile.setVelocity(velocity.negate().multiply(0.1));
         projectile.velocityModified = true;
     }
 
@@ -61,9 +65,12 @@ public class PearlBarrier extends Modifier {
 
         Entity owner = projectile.getOwner();
 
-        if (owner instanceof LivingEntity living
-                && getTeam() != null
-                && getTeam().equals(Eggwars.getMatch(living).getEggwarsEntity(living).getTeam())) return null;
+        var eggwarsEntity = match.getEggwarsEntity(owner);
+
+        if (eggwarsEntity != null && getTeam() != null && eggwarsEntity.getTeam() != null
+                && getTeam().getId().equals(eggwarsEntity.getTeam().getId())) {
+            return null;
+        }
 
         Vec3d end = projectile.getPos();
         Vec3d start = end.subtract(projectile.getVelocity());
@@ -71,29 +78,8 @@ public class PearlBarrier extends Modifier {
         BlockPos pos = controlCrystal.getPosition();
         Box box = new Box(pos).expand(boxSize);
 
-        Box[] walls = getWalls(box);
-
-        Vec3d closestHit = null;
-        double closestDistance = Double.MAX_VALUE;
-
-        for (Box wall : walls) {
-            var hit = wall.raycast(start, end);
-
-            if (hit.isEmpty())
-                continue;
-
-            Vec3d hitPos = hit.get();
-            double distance = start.squaredDistanceTo(hitPos);
-
-            if (distance < closestDistance) {
-                closestDistance = distance;
-                closestHit = hitPos;
-            }
-        }
-
-        return closestHit;
+        return box.raycast(start, end).orElse(null);
     }
-
     private static Box @NotNull [] getWalls (Box box) {
         double t = 0.001;
 

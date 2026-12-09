@@ -1,6 +1,8 @@
 package org.eggwars_game.GUI;
 
 
+import org.eggwars_game.eggwars_mod.Eggwars;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsMatch;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.Modifier;
 
 
@@ -19,7 +21,7 @@ public class ModifierMenu {
                 3,
 
                 new EggwarsMenuButton(
-                        11,
+                        10,
                         new ItemStack(Items.EXPERIENCE_BOTTLE),
                         p -> {
                             // Level-up logic goes here
@@ -27,16 +29,25 @@ public class ModifierMenu {
                 ),
 
                 new EggwarsMenuButton(
-                        13,
+                        12,
                         new ItemStack(Items.COMPARATOR),
                         p -> ModifierModeMenu.open(p, modifier)
                 ),
 
 
                 new EggwarsMenuButton(
-                        15,
+                        14,
                         new ItemStack(Items.BARRIER),
                         ServerPlayerEntity::closeHandledScreen
+                ),
+
+                new EggwarsMenuButton(
+                        16,
+                        new ItemStack(Items.LAVA_BUCKET),
+                        p -> {
+                            EggwarsMatch match = Eggwars.getEggwarsPlayer(p).getMatch();
+                            match.removeModifier(modifier);
+                        }
                 )
         );
     }

@@ -2,6 +2,7 @@ package org.eggwars_game.eggwars_mod.modThings.Blocks;
 
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
+import net.minecraft.block.Blocks;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.util.Identifier;
@@ -20,6 +21,14 @@ public class ModBlocks {
     public static final Block FORCE_FIELD_BLOCK = registerBlock(
             "force_field",
             new ForceFieldBlock(
+                    AbstractBlock.Settings.create()
+                            .strength(2.0f)
+            )
+    );
+
+    public static final Block EFFECT_AURA_BLOCK = registerBlock(
+            "effect_aura",
+            new EffectAuraBlock(
                     AbstractBlock.Settings.create()
                             .strength(2.0f)
             )

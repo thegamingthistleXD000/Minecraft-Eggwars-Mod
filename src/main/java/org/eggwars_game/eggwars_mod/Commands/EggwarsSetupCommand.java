@@ -20,6 +20,7 @@ public class EggwarsSetupCommand {
         );
     }
 
+
     private static int setup(ServerCommandSource source) {
 
         var commandManager = source.getServer().getCommandManager();

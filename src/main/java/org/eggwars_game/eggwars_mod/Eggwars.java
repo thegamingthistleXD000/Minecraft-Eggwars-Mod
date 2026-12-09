@@ -13,6 +13,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
 import org.eggwars_game.eggwars_mod.Commands.Eggwars_Commands;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsEntity;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsMatch;
@@ -20,9 +21,9 @@ import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsPlayer;
 import org.eggwars_game.eggwars_mod.Utils.BeamTargetDataHandler;
 import org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals.ControlCrystal;
 import org.eggwars_game.eggwars_mod.modThings.Blocks.ModBlocks;
-import org.eggwars_game.eggwars_mod.modThings.Entities.EnderSpiritEntity;
+import org.eggwars_game.eggwars_mod.modThings.Entities.ControlZoneEntity;
 import org.eggwars_game.eggwars_mod.modThings.Entities.ModEntities;
-import org.eggwars_game.eggwars_mod.modThings.Entities.ModifierEntity;
+import org.eggwars_game.eggwars_mod.modThings.Entities.ModifierEntities.ModifierEntity;
 import org.eggwars_game.eggwars_mod.modThings.Items.ModItems;
 import org.eggwars_game.network.NetworkRegistry;
 import org.eggwars_game.network.ServerNetworkSender;
@@ -38,7 +39,6 @@ public class Eggwars implements ModInitializer {
     public static final String MOD_ID = "eggwars";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
-    public static final EggwarsMatch defaultMatch = new EggwarsMatch("default match", new BlockPos(-5,-5,-5), new BlockPos(5,5,5));
     @Getter public static final Map<EggwarsMatch, String> matches = new HashMap<>();
 
 
@@ -90,6 +90,12 @@ public class Eggwars implements ModInitializer {
                     modifierEntity.discard();
                 }
             }
+
+            for (Entity entity : world.iterateEntities()) {
+                if (entity instanceof ControlZoneEntity zoneEntity && zoneEntity.getControlZone() == null) {
+                    zoneEntity.discard();
+                }
+            }
         });
 
 
@@ -124,8 +130,8 @@ public class Eggwars implements ModInitializer {
     }
 
 
-    public static EggwarsMatch startMatch(String name, BlockPos center) {
-        EggwarsMatch match = new EggwarsMatch(name, center.add(100,100,100), center.add(-100,-100,-100));
+    public static EggwarsMatch startMatch(String name, BlockPos center, World world) {
+        EggwarsMatch match = new EggwarsMatch(name, center.add(100,100,100), center.add(-100,-100,-100), world);
         matches.put(match, name);
         return match;
     }

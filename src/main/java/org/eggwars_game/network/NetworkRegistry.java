@@ -60,60 +60,18 @@ public final class NetworkRegistry {
         );
 
         PayloadTypeRegistry.playS2C().register(
-                AddCrystalRayPayload.ID,
-                AddCrystalRayPayload.CODEC
+            RevealEntityPayload.ID,
+                RevealEntityPayload.CODEC
         );
 
         PayloadTypeRegistry.playS2C().register(
-                RemoveCrystalRayPayload.ID,
-                RemoveCrystalRayPayload.CODEC
-        );
-
-        PayloadTypeRegistry.playS2C().register(
-                AddPearlBarrierPayload.ID,
-                AddPearlBarrierPayload.CODEC
-        );
-
-        PayloadTypeRegistry.playS2C().register(
-                RemovePearlBarrierPayload.ID,
-                RemovePearlBarrierPayload.CODEC
-        );
-
-        PayloadTypeRegistry.playS2C().register(
-                AddForceFieldPayload.ID,
-                AddForceFieldPayload.CODEC
-        );
-
-        PayloadTypeRegistry.playS2C().register(
-                RemoveForceFieldPayload.ID,
-                RemoveForceFieldPayload.CODEC
-        );
-
-        PayloadTypeRegistry.playS2C().register(
-                AddChorusWarpPayload.ID,
-                AddChorusWarpPayload.CODEC
-        );
-
-        PayloadTypeRegistry.playS2C().register(
-                RemoveChorusWarpPayload.ID,
-                RemoveChorusWarpPayload.CODEC
+                StopRevealPayload.ID,
+                StopRevealPayload.CODEC
         );
 
 
-        PayloadTypeRegistry.playS2C().register(
-                HoldingWarpFruitPayload.ID,
-                HoldingWarpFruitPayload.CODEC
-        );
 
-        PayloadTypeRegistry.playS2C().register(
-                StopHoldingWarpFruitPayload.ID,
-                StopHoldingWarpFruitPayload.CODEC
-        );
 
-        PayloadTypeRegistry.playS2C().register(AddEnderSpiritPayload.ID, AddEnderSpiritPayload.CODEC);
-        PayloadTypeRegistry.playS2C().register(RemoveEnderSpiritPayload.ID, RemoveEnderSpiritPayload.CODEC);
-        PayloadTypeRegistry.playS2C().register(AddEnderSpiritBeamPayload.ID, AddEnderSpiritBeamPayload.CODEC);
-        PayloadTypeRegistry.playS2C().register(RemoveEnderSpiritBeamPayload.ID, RemoveEnderSpiritBeamPayload.CODEC);
 
     }
 

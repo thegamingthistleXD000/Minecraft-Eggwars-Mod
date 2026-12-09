@@ -183,22 +183,12 @@ public class EggwarsTeamCommands {
                                 // /eggwars team list
                                 // /eggwars team list ctx
                                 .then(literal("list")
-                                        .executes(ctx -> listTeams(
-                                                ctx.getSource(), false
-                                        ))
+                                        .executes(ctx -> listTeams(ctx.getSource(), false))
                                         .then(literal("ctx")
-                                                .executes(ctx -> listTeams(
-                                                        ctx.getSource(), true
-                                                ))
+                                                .executes(ctx -> listTeams(ctx.getSource(), true))
                                         )
-                                )
-
-                                // /eggwars team <team> list [targets]
-                                // /eggwars team <team> list ctx [targets]
-                                // Defaults to self when targets are omitted.
-                                .then(argument("team", StringArgumentType.word())
-                                        .suggests(EggwarsTeamCommands::suggestTeamNames)
-                                        .then(literal("list")
+                                        .then(argument("team", StringArgumentType.word())
+                                                .suggests(EggwarsTeamCommands::suggestTeamNames)
                                                 .executes(ctx -> listMembers(
                                                         ctx.getSource(),
                                                         StringArgumentType.getString(ctx, "team"),
@@ -230,19 +220,6 @@ public class EggwarsTeamCommands {
                                                         )
                                                 )
                                         )
-                                )
-
-                                // /eggwars team [target]
-                                // Defaults to self when target is omitted.
-                                .executes(ctx -> showEntityTeam(
-                                        ctx.getSource(),
-                                        ctx.getSource().getEntity()
-                                ))
-                                .then(argument("target", EntityArgumentType.entity())
-                                        .executes(ctx -> showEntityTeam(
-                                                ctx.getSource(),
-                                                EntityArgumentType.getEntity(ctx, "target")
-                                        ))
                                 )
                         )
         );

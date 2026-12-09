@@ -3,6 +3,7 @@ package org.eggwars_game.eggwars_mod.MainGameplay;
 import net.minecraft.entity.Entity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals.ControlCrystal;
+import org.jetbrains.annotations.Nullable;
 
 public class EggwarsEntity {
     private final EggwarsMatch match;
@@ -44,8 +45,9 @@ public class EggwarsEntity {
     }
 
     public EggwarsTeam getTeam (){return team;}
-    public void setTeam(EggwarsTeam team){
+    public void setTeam(@Nullable EggwarsTeam team){
         this.team = team;
+        if (team == null) return;
         team.addMember(this);
     }
 

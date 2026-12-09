@@ -12,8 +12,7 @@ import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsPlayer;
 import org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals.ControlCrystal;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.Modifier;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.modifiers;
-import org.eggwars_game.eggwars_mod.modThings.Entities.EnderSpiritEntity;
-import org.eggwars_game.eggwars_mod.modThings.Entities.ModEntities;
+import org.eggwars_game.eggwars_mod.modThings.Entities.ModifierEntities.EnderSpiritEntity;
 
 import java.util.*;
 
@@ -47,28 +46,23 @@ public class EnderSpirit extends Modifier {
     @Getter private int beamWarmupTime = 120;
 
     @Getter private final Map<EggwarsEntity, Integer> beamTicks = new HashMap<>();
-    @Getter private final EnderSpiritEntity spiritEntity;
+    @Getter private EnderSpiritEntity spiritEntity;
 
     public EnderSpirit(ControlCrystal crystal, EggwarsPlayer player) {
         super(crystal.getPosition(), modifiers.mods.EnderSpirit, player);
 
         this.controlCrystal = crystal;
 
-        spiritEntity = new EnderSpiritEntity(
-                ModEntities.ENDER_SPIRIT,
-                world,
-                this
-        );
 
-        spiritEntity.setAnchor(controlCrystal.getPosition());
-
-        world.spawnEntity(spiritEntity);
     }
 
     @Override
     public void register(EggwarsMatch match) {
         super.register(match);
         match.spiritManager.addModifier(() -> this, getPosition());
+
+        spiritEntity = (EnderSpiritEntity) spawnModifierEntity();
+        spiritEntity.setAnchor(controlCrystal.getPosition());
     }
 
 

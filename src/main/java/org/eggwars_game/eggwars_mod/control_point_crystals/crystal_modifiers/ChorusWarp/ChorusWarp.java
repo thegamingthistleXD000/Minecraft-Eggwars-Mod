@@ -1,26 +1,33 @@
 package org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.ChorusWarp;
 
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.scoreboard.Team;
+import lombok.Getter;
+import net.minecraft.entity.Entity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsEntity;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsMatch;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsPlayer;
+import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsTeam;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.Modifier;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.modifiers;
+import org.eggwars_game.eggwars_mod.modThings.Entities.ModifierEntities.ChorusWarpEntity;
+import org.eggwars_game.network.S2CPayloads.RevealEntityPayload;
+import org.eggwars_game.network.ServerNetworkSender;
 
 import java.util.List;
+import java.util.UUID;
 
 
 public class ChorusWarp extends Modifier {
 
+    @Getter private ChorusWarpEntity warpEntity;
+
     @Override
     public void tick() {
         // does nothing
+        tickReveal();
     }
 
     @Override public List<? extends Enum<?>> getAvailableModes() {return List.of(Mode.values());}
@@ -38,31 +45,37 @@ public class ChorusWarp extends Modifier {
 
     private Mode mode = Mode.WARP;
 
+    private UUID revealId;
 
+    private int revealTicksRemaining;
+    private int revealUpdateTimer;
+    @Getter private int REVEAL_UPDATE_INTERVAL = 5;
+    @Getter private int REVEAL_DURATION = 60; // 3 seconds
 
 
     @Override public int getMaxLevel() {
         return 5;
     }
 
-    private static final int REVEAL_DURATION = 60; // 3 seconds
 
 
     // MODIFIER DATA
 
-    private float range = 15;
-    private float revealrange = 30;
+    @Getter private float range = 15;
+    @Getter private float reveal_range = 30;
 
 
     @Override
     public void register(EggwarsMatch match) {
         super.register(match);
         match.warpManager.addModifier(() -> this, getPosition());
+
+        warpEntity = (ChorusWarpEntity) spawnModifierEntity();
+        warpEntity.setAnchor(position);
     }
     public ChorusWarp(BlockPos position,  EggwarsPlayer player) {
         super(position, modifiers.mods.ChorusWarp,  player);
     }
-
 
     // WARP
     public void warp(
@@ -106,46 +119,97 @@ public class ChorusWarp extends Modifier {
                 && world.getBlockState(twoAbove).isAir();
     }
 
-    public void reveal(
-            EggwarsPlayer player
-    ) {
 
 
-        ServerPlayerEntity serverPlayer = player.getServerPlayer();
-        ServerWorld world = serverPlayer.getServerWorld();
-        Vec3d center = Vec3d.ofCenter(position);
+    public void reveal(EggwarsPlayer player) {
+        if (!inRange(player)) return;
 
-        List<ServerPlayerEntity> players =
-                world.getPlayers(
-                        p -> p != serverPlayer
-                                && !p.isSpectator()
-                                && p.squaredDistanceTo(center)
-                                <= revealrange*revealrange
-                );
+        stopReveal();
 
-        // Reveal enemies.
-        Team playerTeam = serverPlayer.getScoreboardTeam();
+        revealId = UUID.randomUUID();
+        revealTicksRemaining = REVEAL_DURATION;
+        revealUpdateTimer = 0;
 
-        for (ServerPlayerEntity target : players) {
-            Team targetTeam = target.getScoreboardTeam();
-            assert playerTeam != null;
-            if (!playerTeam.equals(targetTeam)) {
+        sendRevealUpdates();
+    }
 
-                target.addStatusEffect(
-                        new StatusEffectInstance(
-                                StatusEffects.GLOWING,
-                                REVEAL_DURATION,
-                                0,
-                                false,
-                                false,
-                                true
-                        )
-                );
+
+    public void tickReveal() {
+        if (revealId == null) return;
+
+        if (--revealTicksRemaining <= 0) {
+            stopReveal();
+            return;
+        }
+
+        if (++revealUpdateTimer >= REVEAL_UPDATE_INTERVAL) {
+            revealUpdateTimer = 0;
+            sendRevealUpdates();
+        }
+    }
+
+
+    public void stopReveal() {
+        if (revealId == null) return;
+
+        UUID oldRevealId = revealId;
+
+        for (EggwarsEntity entity : match.getEntities().values()) {
+            if (!(entity instanceof EggwarsPlayer teammate)) continue;
+            if (teammate.getTeam() != team) continue;
+
+            ServerPlayerEntity serverPlayer = teammate.getServerPlayer();
+            if (serverPlayer == null) continue;
+
+            ServerNetworkSender.sendStopReveal(serverPlayer, oldRevealId);
+        }
+
+        revealId = null;
+        revealTicksRemaining = 0;
+        revealUpdateTimer = 0;
+    }
+
+
+    private void sendRevealUpdates() {
+        if (revealId == null) return;
+
+        for (EggwarsEntity target : match.getEntities().values()) {
+            if (target.getTeam() == team) continue;
+
+            Entity entity = target.getEntity();
+
+            if (entity == null || entity.isRemoved()) continue;
+
+            EggwarsTeam targetTeam = target.getTeam();
+
+            int color = targetTeam == null
+                    ? 0xD3D3D3
+                    : targetTeam.getColor().getColorValue();
+
+            RevealEntityPayload payload = new RevealEntityPayload(
+                    revealId,
+                    entity.getUuid(),
+                    (float) entity.getX(),
+                    (float) entity.getY(),
+                    (float) entity.getZ(),
+                    color
+            );
+
+            for (EggwarsEntity teammateEntity : match.getEntities().values()) {
+                if (!(teammateEntity instanceof EggwarsPlayer teammate)) continue;
+                if (teammate.getTeam() != team) continue;
+
+                ServerPlayerEntity serverPlayer = teammate.getServerPlayer();
+                if (serverPlayer == null) continue;
+
+                ServerNetworkSender.sendRevealEntity(serverPlayer, payload);
             }
         }
     }
 
     public void useModifier(EggwarsPlayer player) {
+
+
         if (!inRange(player)) return;
         if (mode == Mode.WARP) {
             warp(player);
@@ -154,6 +218,8 @@ public class ChorusWarp extends Modifier {
             reveal(player);
         }
     }
+
+
     public boolean inRange(EggwarsPlayer player) {
         return (position.getSquaredDistance(player.getServerPlayer().getPos()) <= range * range);
     }

@@ -1,11 +1,13 @@
 package org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals;
 
 import lombok.Getter;
+import lombok.Setter;
 import net.minecraft.entity.decoration.EndCrystalEntity;
 import net.minecraft.util.math.BlockPos;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsEntity;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsMatch;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsTeam;
+import org.eggwars_game.eggwars_mod.Utils.TeamCrystal;
 import org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals.Crystals.CrystalComponent;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.Modifier;
 
@@ -19,13 +21,17 @@ public class ControlCrystal extends EggwarsEntity {
     @Getter private final EndCrystalEntity endCrystal;
     @Getter private final List<CrystalComponent> components = new ArrayList<>();
 
-    @Getter private float controlzoneRadius;
-    @Getter private float controlzoneHeight;
+    @Getter @Setter private float controlzoneRadius;
+    @Getter @Setter private float controlzoneHeight;
 
     public ControlCrystal(EndCrystalEntity endCrystal, EggwarsMatch  match, EggwarsTeam team) {
         super(endCrystal, match, team);
         this.endCrystal = endCrystal;
+
+        ((TeamCrystal) endCrystal).eggwars$setTeam(team);
     }
+
+    
 
     public void addComponent(CrystalComponent component) {
         components.add(component);

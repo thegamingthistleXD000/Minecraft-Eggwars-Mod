@@ -5,6 +5,7 @@ import net.minecraft.util.math.BlockPos;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Supplier;
 
 
@@ -41,10 +42,26 @@ public class ModifierManager<T extends Modifier> {
         return modifiers.get(modifier);
     }
 
+    public T getModifierAt(BlockPos pos) {
+        return modifiers.entrySet().stream()
+                .filter(entry -> entry.getValue().equals(pos))
+                .map(Map.Entry::getKey)
+                .findFirst()
+                .orElse(null);
+    }
+
+    
     public void tick (){
         for (Modifier modifier : modifiers.keySet()){
             modifier.tick();
         }
+    }
+
+    public T getModifier(UUID id) {
+        return modifiers.keySet().stream()
+                .filter(modifier -> modifier.getModifierID().equals(id))
+                .findFirst()
+                .orElse(null);
     }
 
 

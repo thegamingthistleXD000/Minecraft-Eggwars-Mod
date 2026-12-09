@@ -13,7 +13,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
 import org.eggwars_game.eggwars_mod.Utils.BeamTargetData;
-import org.eggwars_game.eggwars_mod.modThings.Entities.EnderSpiritEntity;
+import org.eggwars_game.eggwars_mod.modThings.Entities.ModifierEntities.EnderSpiritEntity;
 
 
 public class EnderSpiritEntityRenderer

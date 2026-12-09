@@ -42,17 +42,45 @@ public class EggwarsClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         ClientNetworkRegistry.register();
-        CrystalRayRenderer.register();
-        PearlBarrierRenderer.register();
-        ControlCrystalBeamRenderer.register();
-        ForceFieldRenderer.register();
         FloatingPlacementRenderer.register();
-        ChorusWarpRenderer.register();
 
         EggwarsClientTick.register();
+
         EntityRendererRegistry.register(
                 ModEntities.ENDER_SPIRIT,
                 EnderSpiritEntityRenderer::new
+        );
+        EntityRendererRegistry.register(
+                ModEntities.CRYSTAL_CONNECT_ENTITY,
+                CrystalConnectRenderer::new
+        );
+
+        EntityRendererRegistry.register(
+                ModEntities.PEARL_BARRIER,
+                PearlBarrierEntityRenderer::new
+        );
+
+        EntityRendererRegistry.register(
+                ModEntities.EFFECT_AURA,
+                EffectAuraEntityRenderer::new
+        );
+
+        EntityRendererRegistry.register(
+                ModEntities.FORCE_FIELD,
+                ForceFieldEntityRenderer::new
+        );
+
+        EntityRendererRegistry.register(
+                ModEntities.CHORUS_WARP,
+                ChorusWarpEntityRenderer::new
+        );
+
+
+
+
+        EntityRendererRegistry.register(
+                ModEntities.CONTROL_ZONE,
+                ControlZoneEntityRenderer::new
         );
 
 

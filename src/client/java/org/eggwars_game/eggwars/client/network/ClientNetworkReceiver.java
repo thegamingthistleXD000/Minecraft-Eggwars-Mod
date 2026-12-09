@@ -1,6 +1,7 @@
 package org.eggwars_game.eggwars.client.network;
 
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import org.eggwars_game.eggwars.client.Gameplay.ClientRevealManager;
 import org.eggwars_game.network.S2CPayloads.*;
 import org.eggwars_game.network.S2CPayloads.MainState.*;
 
@@ -80,128 +81,26 @@ public class ClientNetworkReceiver {
                 }
         );
 
-
-
         ClientPlayNetworking.registerGlobalReceiver(
-                AddCrystalRayPayload.ID,
+                RevealEntityPayload.ID,
                 (payload, context) ->
                         context.client().execute(() ->
-                                ClientNetworkHandler.handleAddCrystalRay(payload)
+                                ClientRevealManager.update(payload)
                         )
         );
 
         ClientPlayNetworking.registerGlobalReceiver(
-                RemoveCrystalRayPayload.ID,
+                StopRevealPayload.ID,
                 (payload, context) ->
                         context.client().execute(() ->
-                                ClientNetworkHandler.handleRemoveCrystalRay(payload)
+                                ClientRevealManager.stop(payload.revealId())
                         )
         );
 
-        ClientPlayNetworking.registerGlobalReceiver(
-                AddPearlBarrierPayload.ID,
-                (payload, context) ->
-                        context.client().execute(() ->
-                                ClientNetworkHandler.handleAddPearlBarrier(payload)
-                        )
-        );
-
-        ClientPlayNetworking.registerGlobalReceiver(
-                RemovePearlBarrierPayload.ID,
-                (payload, context) ->
-                        context.client().execute(() ->
-                                ClientNetworkHandler.handleRemovePearlBarrier(payload)
-                        )
-        );
-
-        ClientPlayNetworking.registerGlobalReceiver(
-                AddForceFieldPayload.ID,
-                (payload, context) ->
-                        context.client().execute(() ->
-                                ClientNetworkHandler.handleAddForceField(payload)
-                        )
-        );
-
-        ClientPlayNetworking.registerGlobalReceiver(
-                RemoveForceFieldPayload.ID,
-                (payload, context) ->
-                        context.client().execute(() ->
-                                ClientNetworkHandler.handleRemoveForceField(payload)
-                        )
-        );
-
-        ClientPlayNetworking.registerGlobalReceiver(
-                AddChorusWarpPayload.ID,
-                (payload, context) -> {
-                    context.client().execute(() ->
-                            ClientNetworkHandler.handleAddChorusWarp(payload)
-                    );
-                }
-        );
-
-        ClientPlayNetworking.registerGlobalReceiver(
-                RemoveChorusWarpPayload.ID,
-                (payload, context) -> {
-                    context.client().execute(() ->
-                            ClientNetworkHandler.handleRemoveChorusWarp(payload)
-                    );
-                }
-        );
-
-        ClientPlayNetworking.registerGlobalReceiver(
-                HoldingWarpFruitPayload.ID,
-                (payload, context) -> {
-                    context.client().execute(() ->
-                            ClientNetworkHandler.handleHoldingWarpFruit(payload)
-                    );
-                }
-        );
-
-        ClientPlayNetworking.registerGlobalReceiver(
-                StopHoldingWarpFruitPayload.ID,
-                (payload, context) -> {
-                    context.client().execute(() ->
-                            ClientNetworkHandler.handleStopHoldingWarpFruit(payload)
-                    );
-                }
-        );
-
-        ClientPlayNetworking.registerGlobalReceiver(
-                AddEnderSpiritPayload.ID,
-                (payload, context) -> context.client().execute(
-                        () -> ClientNetworkHandler.handleAddEnderSpirit(payload)
-                )
-        );
-
-        ClientPlayNetworking.registerGlobalReceiver(
-                RemoveEnderSpiritPayload.ID,
-                (payload, context) -> context.client().execute(
-                        () -> ClientNetworkHandler.handleRemoveEnderSpirit(payload)
-                )
-        );
-
-        ClientPlayNetworking.registerGlobalReceiver(
-                AddEnderSpiritBeamPayload.ID,
-                (payload, context) -> context.client().execute(
-                        () -> ClientNetworkHandler.handleAddEnderSpiritBeam(payload)
-                )
-        );
-
-        ClientPlayNetworking.registerGlobalReceiver(
-                RemoveEnderSpiritBeamPayload.ID,
-                (payload, context) -> context.client().execute(
-                        () -> ClientNetworkHandler.handleRemoveEnderSpiritBeam(payload)
-                )
-        );
 
 
 
 
     }
-
-
-
-
-
 
 }

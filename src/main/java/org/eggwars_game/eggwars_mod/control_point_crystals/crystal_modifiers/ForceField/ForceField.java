@@ -1,8 +1,6 @@
 package org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.ForceField;
 
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
+import lombok.Getter;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
@@ -10,11 +8,11 @@ import net.minecraft.util.math.Vec3d;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsEntity;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsMatch;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsPlayer;
-import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.EnderSpirit.EnderSpirit;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.Modifier;
 
 import net.minecraft.entity.Entity;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.modifiers;
+import org.eggwars_game.eggwars_mod.modThings.Entities.ModifierEntities.ForceFieldEntity;
 
 import java.util.List;
 import java.util.Objects;
@@ -22,15 +20,15 @@ import java.util.Objects;
 public class ForceField extends Modifier
 {
 
+    @Getter private ForceFieldEntity fieldEntity;
+
     @Override
     public void tick() {
-        for (EggwarsEntity e : getForceEntitiesInRange()){
+        for (EggwarsEntity e : getEntitiesInRange()){
             if (mode == Mode.Pull || mode == Mode.Repel){
                 addForce(e);
             }
-            if (mode == Mode.Mining_Fatigue || mode == Mode.Ally_Buffs){
-                addEffect(e);
-            }
+
         }
     }
 
@@ -38,6 +36,10 @@ public class ForceField extends Modifier
     public void register(EggwarsMatch match) {
         super.register(match);
         match.fieldManager.addModifier(() -> this, getPosition());
+
+        fieldEntity = (ForceFieldEntity) spawnModifierEntity();
+        fieldEntity.setAnchor(position);
+        fieldEntity.applyRotation(facing);
     }
 
 
@@ -49,8 +51,8 @@ public class ForceField extends Modifier
     }
     @Override public void setMode(Enum<?> mode) {this.mode = (Mode) mode;
     }
-    public enum Mode {Repel, Pull, Mining_Fatigue, Ally_Buffs}
-    private Mode mode;
+    public enum Mode {Repel, Pull}
+    @Getter private Mode mode;
 
     @Override public int getMaxLevel() {return 3;}
 
@@ -65,12 +67,11 @@ public class ForceField extends Modifier
     }
 
     private float Force_Strength = 5;
-    private float Effect_Strength;
 
     private final float softening = 2f;
 
-    private float range = 20;
-    private float radius = 10;
+    @Getter private float range = 20;
+    @Getter private float radius = 10;
 
     void addForce(EggwarsEntity eggtarget) {
         Entity target = eggtarget.getEntity();
@@ -101,76 +102,10 @@ public class ForceField extends Modifier
         );
     }
 
-    void addEffect(EggwarsEntity eggtarget) {
 
-        Entity target = eggtarget.getEntity();
-
-        if (!(target instanceof LivingEntity living)) {
-            return;
-        }
-
-        Vec3d center = Vec3d.ofCenter(position);
-
-        if (target.squaredDistanceTo(center) > range * range) {
-            return;
-        }
-
-        Vec3d targetPos = target.getPos();
-
-        Vec3d toCenter = center.subtract(targetPos);
-
-        double distance = toCenter.length();
-
-        Effect_Strength *= (float) (distance/range);
-
-        if (mode == Mode.Mining_Fatigue) {
-
-            if (eggtarget.getTeam() == getTeam()) return;
-
-            living.addStatusEffect(
-                    new StatusEffectInstance(
-                            StatusEffects.MINING_FATIGUE,
-                            100,
-                            (int) Effect_Strength - 1,
-                            false,
-                            false,
-                            true
-                    )
-            );
-        }
-
-        else if (mode == Mode.Ally_Buffs) {
-
-            if (eggtarget.getTeam() != getTeam()) return;
-
-            living.addStatusEffect(
-                    new StatusEffectInstance(
-                            StatusEffects.SPEED,
-                            100,
-                            (int) Effect_Strength - 1,
-                            false,
-                            false,
-                            true
-                    )
-            );
-
-            living.addStatusEffect(
-                    new StatusEffectInstance(
-                            StatusEffects.STRENGTH,
-                            100,
-                            (int) Effect_Strength - 1,
-                            false,
-                            false,
-                            true
-                    )
-            );
-        }
-    }
-
-    public ForceField.Mode getMode() {return mode;}
     public void setMode(ForceField.Mode m) {mode = m;}
 
-    public List<EggwarsEntity> getForceEntitiesInRange() {
+    public List<EggwarsEntity> getEntitiesInRange() {
 
         Vec3d direction = Vec3d.of(facing.getVector()).normalize();
         Vec3d origin = Vec3d.ofCenter(position);

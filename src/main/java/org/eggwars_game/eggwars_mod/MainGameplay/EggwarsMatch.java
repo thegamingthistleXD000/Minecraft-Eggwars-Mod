@@ -2,24 +2,29 @@ package org.eggwars_game.eggwars_mod.MainGameplay;
 
 import lombok.Getter;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.boss.dragon.EnderDragonEntity;
 import net.minecraft.entity.decoration.EndCrystalEntity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.scoreboard.Team;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.math.*;
+import net.minecraft.world.World;
 import org.eggwars_game.eggwars_mod.Eggwars;
-import org.eggwars_game.eggwars_mod.control_point_crystals.SpecialSpot;
+import org.eggwars_game.eggwars_mod.control_point_crystals.SpecialSpots.SpecialSpot;
 import org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals.ControlCrystal;
 import org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals.ControlZone;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.ChorusWarp.ChorusWarp;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.CrystalConnect.CrystalConnect;
+import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.EffectAura.EffectAura;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.EnderSpirit.EnderSpirit;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.ForceField.ForceField;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.Modifier;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.ModifierManager;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.PearlBarrier.PearlBarrier;
+import org.eggwars_game.eggwars_mod.modThings.Entities.ModEntities;
 import org.eggwars_game.network.ServerNetworkSender;
 
 import java.util.*;
@@ -29,22 +34,28 @@ public class EggwarsMatch {
     @Getter private final String name;
     @Getter private final UUID matchID =  UUID.randomUUID();
 
+    @Getter private final World world;
+
     @Getter ArrayList<ControlCrystal> crystals = new ArrayList<>();
     @Getter ArrayList<EggwarsPlayer> players = new  ArrayList<>();
     Map<BlockPos, Set<SpecialSpot>> spots = new HashMap<>();
     @Getter ArrayList<EggwarsTeam> teams = new ArrayList<>();
-    Map<UUID, EggwarsEntity> entities = new HashMap<>();
+    @Getter Map<UUID, EggwarsEntity> entities = new HashMap<>();
 
     EggwarsTeam defaultTeam;
+
+    @Getter private EggwarsDragonFight dragonFight;
 
     boolean active = true;
 
     @Getter private final Box bounds;
 
-    public EggwarsMatch(String name, BlockPos corner1, BlockPos corner2) {
+    public EggwarsMatch(String name, BlockPos corner1, BlockPos corner2, World world) {
         this.name = name;
         this.bounds = new Box(corner1.toCenterPos(), corner2.toCenterPos()).expand(1);
         defaultTeam = this.createTeam(Teams.WHITE);
+
+        this.world = world;
     }
 
     public void tick(){
@@ -110,6 +121,7 @@ public class EggwarsMatch {
     public final ModifierManager<Modifier> modManager = new ModifierManager<>();
     public final ModifierManager<ChorusWarp> warpManager = new ModifierManager<>();
     public final ModifierManager<ForceField> fieldManager = new ModifierManager<>();
+    public final ModifierManager<EffectAura> auraManager = new ModifierManager<>();
     public final ModifierManager<CrystalConnect> connectManager = new ModifierManager<>();
     public final ModifierManager<PearlBarrier> barrierManager = new ModifierManager<>();
     public final ModifierManager<EnderSpirit> spiritManager = new ModifierManager<>();
@@ -121,7 +133,6 @@ public class EggwarsMatch {
         ChorusWarp modifier = new ChorusWarp(pos, player);
         modifier.register(this);
 
-        ServerNetworkSender.sendAddChorusWarp(this, pos, player.getTeam(), modifier.getModifierID());
 
        return modifier;
     }
@@ -132,7 +143,16 @@ public class EggwarsMatch {
         serverPlayer.sendMessage(Text.literal("ForceField created"), true);
         ForceField modifier = new ForceField(pos, player, facing);
         modifier.register(this);
-        ServerNetworkSender.sendAddForceField(this,pos,player.getTeam(), modifier.getModifierID());
+        return modifier;
+    }
+
+    public EffectAura createEffectAura(BlockPos pos, EggwarsPlayer player) {
+        PlayerEntity serverPlayer = player.getPlayer();
+        serverPlayer.sendMessage(Text.literal("EffectAura created"), true);
+
+        EffectAura modifier = new EffectAura(pos, player);
+        modifier.register(this);
+
         return modifier;
     }
 
@@ -145,14 +165,6 @@ public class EggwarsMatch {
         CrystalConnect modifier = new CrystalConnect(player, ccA, ccB);
         modifier.register(this);
 
-        ServerNetworkSender.sendAddCrystalRay(
-                this,
-                modifier.getModifierID(),
-                modifier.getFrom(),
-                modifier.getTo()
-        );
-
-        addLink(modifier.getFrom(), modifier.getTo());
         CheckNewControlZones(modifier);
         return modifier;
     }
@@ -164,7 +176,6 @@ public class EggwarsMatch {
         serverPlayer.sendMessage(Text.literal("PearlBarrier created"), true);
         PearlBarrier modifier = new PearlBarrier(crystal, player);
         modifier.register(this);
-        ServerNetworkSender.sendAddPearlBarrier(this, modifier, crystal);
         return modifier;
     }
 
@@ -178,15 +189,27 @@ public class EggwarsMatch {
         return modifier;
     }
 
+
+
+    public void removeModifier(Modifier modifier) {
+        modManager.removeModifier(modifier);
+        switch (modifier.getMod()) {
+            case ChorusWarp -> removeChorusWarp(modifier.getPosition());
+            case ForceField -> removeForceField(modifier.getPosition());
+            case EffectAura -> removeEffectAura(modifier.getPosition());
+            case PearlBarrier -> removePearlBarrier(modifier.getControlCrystal());
+            case EnderSpirit -> removeEnderSpirit(modifier.getControlCrystal());
+            case CrystalConnect -> removeCrystalConnect(modifier.getControlCrystal());
+
+        }
+    }
+
     public void removeChorusWarp(BlockPos pos) {
 
-        System.out.println(warpManager.getModifiers());
         for (ChorusWarp modifier : warpManager.getModifiers()) {
             if (pos.equals(warpManager.getPosition(modifier))) {
-                ServerNetworkSender.sendRemoveChorusWarp(this, modifier.getModifierID());
+                modifier.getWarpEntity().discard();
                 warpManager.removeModifier(modifier);
-                modManager.removeModifier(modifier);
-                System.out.println("removed warp at: " + pos);
 
                 return;
             }
@@ -196,9 +219,20 @@ public class EggwarsMatch {
     public void removeForceField(BlockPos pos) {
         for (ForceField modifier : fieldManager.getModifiers()) {
             if (pos.equals(fieldManager.getPosition(modifier))) {
+                modifier.getFieldEntity().discard();
                 fieldManager.removeModifier(modifier);
-                modManager.removeModifier(modifier);
-                ServerNetworkSender.sendRemoveForceField(this, modifier.getModifierID());
+                return;
+            }
+        }
+    }
+
+
+    public void removeEffectAura(BlockPos pos) {
+        for (EffectAura modifier : auraManager.getModifiers()) {
+            if (pos.equals(auraManager.getPosition(modifier))) {
+                modifier.getAuraEntity().discard();
+                auraManager.removeModifier(modifier);
+
                 return;
             }
         }
@@ -207,11 +241,10 @@ public class EggwarsMatch {
     public void removeCrystalConnect(ControlCrystal cc) {
         for (CrystalConnect modifier : connectManager.getModifiers()) {
             if (modifier.getControlCrystal() == cc){
-
                 removeCrystalFromLinks(modifier.getFrom());
+                checkZoneChanges(modifier);
+                modifier.getConnectEntity().discard();
                 connectManager.removeModifier(modifier);
-                modManager.removeModifier(modifier);
-                ServerNetworkSender.sendRemoveCrystalRay(this, modifier.getModifierID());
 
                 return;
                 }
@@ -222,9 +255,8 @@ public class EggwarsMatch {
     public void removePearlBarrier(ControlCrystal cc) {
         for (PearlBarrier modifier : barrierManager.getModifiers()) {
             if (modifier.getControlCrystal() == cc){
+                modifier.getBarrierEntity().discard();
                 barrierManager.removeModifier(modifier);
-                modManager.removeModifier(modifier);
-                ServerNetworkSender.sendRemovePearlBarrier(this, modifier.getModifierID());
                 return;
             }
         }
@@ -233,9 +265,8 @@ public class EggwarsMatch {
     public void removeEnderSpirit(ControlCrystal cc) {
         for (EnderSpirit modifier : spiritManager.getModifiers()) {
             if (modifier.getControlCrystal() == cc){
-                modifier.getSpiritEntity().remove(Entity.RemovalReason.DISCARDED);
+                modifier.getSpiritEntity().discard();
                 spiritManager.removeModifier(modifier);
-                modManager.removeModifier(modifier);
                 return;
             }
         }
@@ -267,9 +298,7 @@ public class EggwarsMatch {
             case ServerPlayerEntity player -> {
                 eggwarsEntity = createPlayer(player, team);
             }
-            case EndCrystalEntity crystalEntity -> {
-                eggwarsEntity = addControlCrystal(crystalEntity, team);
-            }
+
             default -> {
                 eggwarsEntity = new EggwarsEntity(entity, this, team);
             }
@@ -280,25 +309,71 @@ public class EggwarsMatch {
         entity.sendMessage(Text.literal("Added you to match"));
         return eggwarsEntity;
     }
+
+    public ControlCrystal addControlEntity(EndCrystalEntity crystalEntity, EggwarsTeam team, float radius, float height) {
+        ControlCrystal controlCrystal = addControlCrystal(crystalEntity, team,  radius, height);
+        entities.put(crystalEntity.getUuid(), controlCrystal);
+        return controlCrystal;
+    }
+
+
+
+    public EggwarsDragon addDragonEntity(
+            ServerWorld world,
+            BlockPos origin,
+            int length,
+            int breadth,
+            int height
+    ) {
+        EnderDragonEntity dragon = EntityType.ENDER_DRAGON.create(world);
+
+        if (dragon == null) {
+            return null;
+        }
+
+        dragon.setFightOrigin(origin);
+        EggwarsDragon eggwarsDragon = new EggwarsDragon(
+                dragon, this, defaultTeam, origin,
+                -length / 2, length / 2,
+                -height / 2, height / 2,
+                -breadth / 2, breadth / 2
+        );
+
+        if (!world.spawnEntity(dragon)) {
+            return null;
+        }
+
+        entities.put(dragon.getUuid(), eggwarsDragon);
+        return eggwarsDragon;
+    }
+
+
+
+
     public boolean removeEntity(EggwarsEntity entity) {
+        UUID id = entity.getEntity().getUuid();
+
+        if (entities.remove(id) == null) {
+            return false;
+        }
+
         if (entity instanceof ControlCrystal cc) {
             removeControlCrystal(cc);
         }
-        if (entity instanceof EggwarsPlayer player){
+
+        if (entity instanceof EggwarsPlayer player) {
             removePlayer(player);
         }
-        for (UUID id : entities.keySet()){
-            if (id.equals(entity.getEntity().getUuid())){
-                 entities.remove(id);
-                 for (ControlZone zone : controlZones){
-                     if (zone.getSources().contains(entity)){
-                         removeControlZone(zone);
-                     }
-                 }
-                 return true;
-            }
+
+        List<ControlZone> zonesToRemove = controlZones.stream()
+                .filter(zone -> zone.getSources().contains(entity))
+                .toList();
+
+        for (ControlZone zone : zonesToRemove) {
+            removeControlZone(zone);
         }
-        return false;
+
+        return true;
     }
     public void removeEntity(Entity entity) {
         entities.remove(entity.getUuid());
@@ -307,18 +382,23 @@ public class EggwarsMatch {
         return entities.containsValue(entity);
     }
     public EggwarsEntity getEggwarsEntity(Entity entity) {
-        return entities.values().stream()
-                    .filter(p -> p.getEntity().getUuid().equals(entity.getUuid()))
-                    .findFirst()
-                    .orElse(null);
+        for (EggwarsEntity eggwarsEntity : entities.values()) {
+            if (eggwarsEntity.getEntity().getUuid().equals(entity.getUuid())) {
+                return eggwarsEntity;
+            }
+        }
+
+        return null;
     }
 
 
     public  void addControlCrystal(ControlCrystal crystal) {crystals.add(crystal);}
-    public  ControlCrystal addControlCrystal (EndCrystalEntity endcrys, EggwarsTeam team){
+    public  ControlCrystal addControlCrystal (EndCrystalEntity endcrys, EggwarsTeam team, float zoneradius, float zoneheight) {
         ControlCrystal cc = new ControlCrystal(endcrys, this, team);
         addControlCrystal(cc);
-        makeConeControlZone(team, 10, 20, cc.getPosition().subtract(new Vec3i(0, 20, 0)), Set.of(cc));
+        makeConeControlZone(team, zoneradius, zoneheight, cc.getPosition().subtract(new Vec3i(0, 20, 0)), Set.of(cc));
+        cc.setControlzoneRadius(zoneradius);
+        cc.setControlzoneHeight(zoneheight);
 
         ServerNetworkSender.sendAddControlCrystal(getPlayers(), cc, team);
         return cc;
@@ -338,45 +418,51 @@ public class EggwarsMatch {
 
 
 
-    @Getter public ArrayList<ControlZone> controlZones = new ArrayList<>();
+    @Getter public List<ControlZone> controlZones = new ArrayList<>();
 
     public  ControlZone makeControlZone(ControlZone.zonetype t, EggwarsTeam team, Set<EggwarsEntity> sources) {
         ControlZone zone = new ControlZone(t, team, sources);
         controlZones.add(zone); return zone;
     }
     public  ControlZone makeConeControlZone(EggwarsTeam team, float r, float h, BlockPos o, Set<EggwarsEntity> sources) {
-        ControlZone zone = new ControlZone(ControlZone.zonetype.cone, team, r, h, o,  sources);
+        ControlZone zone = ControlZone.cone(team, r, h, o,  sources);
+        zone.spawnEntity(world, ModEntities.CONTROL_ZONE);
         controlZones.add(zone); return zone;
     }
     public  ControlZone makeSphereControlZone(EggwarsTeam team, float r, BlockPos o, Set<EggwarsEntity> sources) {
-        ControlZone zone = new ControlZone(ControlZone.zonetype.sphere, team, r, o,sources);
+        ControlZone zone = ControlZone.sphere(team, r, o,sources);
         controlZones.add(zone); return zone;
     }
     public  ControlZone makeCuboidControlZone(EggwarsTeam team, BlockPos c1, BlockPos c2, Set<EggwarsEntity> sources) {
 
-        ControlZone zone = new ControlZone(ControlZone.zonetype.cuboid, team, c1, c2, sources);
+        ControlZone zone = ControlZone.cuboid(team, c1, c2, sources);
         controlZones.add(zone); return zone;
     }
     public ControlZone makePolygonControlZone(EggwarsTeam team, List<BlockPos> vertices, Set<EggwarsEntity> sources) {
-        ControlZone zone = new ControlZone(ControlZone.zonetype.polygon, team, vertices, sources);
+        ControlZone zone = ControlZone.polygon(team, vertices, sources);
         controlZones.add(zone);
         return zone;
     }
+
+    public ControlZone makeCrystalsControlZone(EggwarsTeam team, List<ControlCrystal> vertices, Set<EggwarsEntity> sources) {
+        System.out.println("connect zone created");
+        ControlZone zone = ControlZone.crystalspolygon(team, vertices, sources);
+        zone.spawnEntity(world, ModEntities.CONTROL_ZONE);
+        controlZones.add(zone); return zone;
+    }
+
+
     public  void removeControlZone(ControlZone zone) {
+        System.out.println("removed control zone");
+        zone.getEntity().discard();
         controlZones.remove(zone);
     }
     public  boolean isInTeamControlZone(BlockPos pos, EggwarsTeam team) {
         if (team == null) return false;
         for (ControlZone zone : controlZones) {
             if (!zone.getTeam().equals(team)) continue;
-            ControlZone.zonetype type = zone.getType();
-            if (type == ControlZone.zonetype.cylinder)
-                if (zone.containsBlockPolygon(pos))
-                    return true;
-
-            if (type == ControlZone.zonetype.cone)
-                if  (zone.containsBlockCone(pos))
-                    return true;
+            if (!zone.isActive()) continue;
+            if (zone.getCoveredBlocks().contains(pos)) return true;
         }
 
         return false;
@@ -437,11 +523,26 @@ public class EggwarsMatch {
         if (connect.getMode() == CrystalConnect.Mode.Control_Zone) {
             CheckNewControlZones(connect);
         } else {
-            cleanupOldZones(connect);
+            cleanupOldControlZones(connect);
         }
+
     }
 
-    public ArrayList<ControlZone> CheckNewControlZones(CrystalConnect connect) {
+    private void cleanupOldControlZones(CrystalConnect connect) {
+        controlZones.stream()
+                .filter(zone ->
+                        zone.getType() == ControlZone.zonetype.polygon &&
+                                zone.getPolycrystals() != null &&
+                                (zone.getPolycrystals().contains(connect.getFrom()) ||
+                                        zone.getPolycrystals().contains(connect.getTo()))
+                )
+                .toList()
+                .forEach(this::removeControlZone);
+    }
+
+    
+    public List<ControlZone> CheckNewControlZones(CrystalConnect connect) {
+
         ArrayList<ControlZone> newZones = new ArrayList<>();
 
         if (connect.getMode() != CrystalConnect.Mode.Control_Zone) {
@@ -458,6 +559,7 @@ public class EggwarsMatch {
                 from,
                 to,
                 getCrystalLinks(),
+                connectManager.getModifiers(), // adapt if your manager exposes a different collection
                 new ArrayList<>(),
                 new HashSet<>(),
                 loops,
@@ -479,15 +581,16 @@ public class EggwarsMatch {
                 vertices.add(crystal.getPosition());
             }
 
-            newZones.add(makePolygonControlZone(
+            newZones.add(makeCrystalsControlZone(
                     team,
-                    vertices,
+                    loop,
                     new HashSet<>(loop)
             ));
         }
 
         return newZones;
     }
+
     @Getter private final Map<ControlCrystal, Set<ControlCrystal>> crystalLinks = new HashMap<>();
 
     public Set<ControlCrystal> getLinks(ControlCrystal from) {return crystalLinks.getOrDefault(from, Collections.emptySet());}
@@ -517,8 +620,8 @@ public class EggwarsMatch {
     public void clearCrystalLinks() {crystalLinks.clear();}
 
 
-    public  void addSpot (BlockPos pos, SpecialSpot spotType){
-        spots.computeIfAbsent(pos, p -> new HashSet<>()).add(spotType);
+    public  void addSpot (BlockPos pos, SpecialSpot spot) {
+        spots.computeIfAbsent(pos, p -> new HashSet<>()).add(spot);
     }
     public  void removeSpot(BlockPos pos, SpecialSpot spot) {
         Set<SpecialSpot> set = spots.get(pos);
@@ -547,9 +650,40 @@ public class EggwarsMatch {
         return spots.getOrDefault(pos, Collections.emptySet());
     }
 
+    public void removeSpot(BlockPos pos, Class<? extends SpecialSpot> type) {
+        Set<SpecialSpot> set = spots.get(pos);
+
+        if (set == null) return;
+
+        set.removeIf(type::isInstance);
+
+        if (set.isEmpty()) {
+            spots.remove(pos);
+        }
+    }
+
+    public void removeSpots(BlockPos pos) {
+        spots.remove(pos);
+    }
+
+    public void clearAllSpots() {
+        spots.clear();
+    }
+
+    public Set<SpecialSpot> getSpots(BlockPos pos, Class<? extends SpecialSpot> type) {
+        Set<SpecialSpot> result = new HashSet<>();
+
+        for (SpecialSpot spot : getSpots(pos)) {
+            if (type.isInstance(spot)) {
+                result.add(spot);
+            }
+        }
+
+        return result;
+    }
 
 
-    public  ControlCrystal nearestCrystal (BlockPos pos, Team team){
+    public  ControlCrystal nearestCrystal (BlockPos pos, EggwarsTeam team){
         ControlCrystal c = null;
         double dist = 0;
         for (ControlCrystal cc : crystals){
@@ -586,4 +720,25 @@ public class EggwarsMatch {
     }
 
 
+    public boolean startDragonFight(EggwarsDragon dragon) {
+        if (dragonFight != null) {
+            return false;
+        }
+        dragonFight = new EggwarsDragonFight(this, dragon);
+        return dragonFight.start(dragon);
+    }
+
+    public boolean stopDragonFight() {
+        if (dragonFight == null) {
+            return false;
+        }
+
+        boolean success = dragonFight.stop();
+
+        if (success) {
+            dragonFight = null;
+        }
+
+        return success;
+    }
 }

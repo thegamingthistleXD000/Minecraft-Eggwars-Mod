@@ -1,5 +1,5 @@
 
-package org.eggwars_game.eggwars_mod.modThings.Entities;
+package org.eggwars_game.eggwars_mod.modThings.Entities.ModifierEntities;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
@@ -7,12 +7,12 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
 import org.eggwars_game.eggwars_mod.Utils.BeamTargetData;
 import org.eggwars_game.eggwars_mod.Utils.BeamTargetDataHandler;
+import org.eggwars_game.eggwars_mod.Utils.DataTrackerUtil;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.EnderSpirit.EnderSpirit;
 
 import java.util.ArrayList;
@@ -21,16 +21,14 @@ import java.util.List;
 public class EnderSpiritEntity extends ModifierEntity {
 
     private static final TrackedData<List<BeamTargetData>> BEAM_DATA =
-            DataTracker.registerData(
+            DataTrackerUtil.register(
                     EnderSpiritEntity.class,
                     BeamTargetDataHandler.HANDLER
             );
 
     private static final TrackedData<Integer> BEAM_COLOR =
-            DataTracker.registerData(
-                    EnderSpiritEntity.class,
-                    TrackedDataHandlerRegistry.INTEGER
-            );
+            DataTrackerUtil.registerInt(EnderSpiritEntity.class);
+
 
     // Server-side reference to the gameplay modifier.
     private EnderSpirit enderSpirit;
@@ -69,15 +67,6 @@ public class EnderSpiritEntity extends ModifierEntity {
         builder.add(BEAM_COLOR, 0);
     }
 
-
-
-    public void setAnchor(BlockPos crystalPosition) {
-        setPosition(
-                crystalPosition.getX() + 0.5,
-                crystalPosition.getY() + 1,
-                crystalPosition.getZ() + 0.5
-        );
-    }
 
 
     @Override
@@ -179,4 +168,11 @@ public class EnderSpiritEntity extends ModifierEntity {
     }
 
 
+    @Override public void setTeamColor(int color) {
+
+    }
+
+    @Override public int getTeamColor() {
+        return getBeamColor();
+    }
 }

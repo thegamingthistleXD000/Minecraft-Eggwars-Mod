@@ -4,17 +4,15 @@ import net.minecraft.entity.decoration.EndCrystalEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemUsageContext;
 import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsMatch;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsPlayer;
 import org.eggwars_game.eggwars_mod.Utils.NBTUtils;
 import org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals.ControlCrystal;
+import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.CrystalConnect.CrystalConnect;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.modifiers;
 import org.eggwars_game.eggwars_mod.modThings.Items.modItem;
-
-import java.util.UUID;
 
 public class CrystalConnectItem extends modItem implements ModifierItem {
 
@@ -46,13 +44,18 @@ public class CrystalConnectItem extends modItem implements ModifierItem {
             ItemStack stack
     ) {
         String firstID = NBTUtils.getString(stack, "FirstCrystal");
+        String connectID = NBTUtils.getString(stack, "PendingConnect");
+
+        EggwarsMatch match = player.getMatch();
 
         if (firstID == null || firstID.isEmpty()) {
-            NBTUtils.set(
-                    stack,
-                    "FirstCrystal",
-                    crystalEntity.getUuidAsString()
+
+            CrystalConnect connect = match.createCrystalConnect(
+                    player, crystal, crystal
             );
+
+            NBTUtils.set(stack, "FirstCrystal", crystalEntity.getUuidAsString());
+            NBTUtils.set(stack, "PendingConnect", connect.getModifierID().toString());
 
             player.getPlayer().sendMessage(
                     Text.literal("Crystal 1 selected"),
@@ -62,21 +65,34 @@ public class CrystalConnectItem extends modItem implements ModifierItem {
             return;
         }
 
-        EggwarsMatch match = player.getMatch();
-
-        ServerPlayerEntity serverPlayerEntity = player.getServerPlayer();
-        if (serverPlayerEntity == null) return;
-
-        ServerWorld world = serverPlayerEntity.getServerWorld();
-        ControlCrystal sender = match.getControlCrystal((EndCrystalEntity) world.getEntity(UUID.fromString(firstID)));
-
-        if (sender == null)
+        // Prevent selecting the same crystal twice.
+        if (firstID.equals(crystalEntity.getUuidAsString())) {
+            player.getPlayer().sendMessage(
+                    Text.literal("Select a different crystal"),
+                    false
+            );
             return;
+        }
 
-        match.createCrystalConnect(player, crystal, sender );
+        CrystalConnect connect = match.connectManager.getModifiers().stream()
+                .filter(c -> c.getModifierID().toString().equals(connectID))
+                .findFirst()
+                .orElse(null);
 
+        if (connect == null) {
+            NBTUtils.remove(stack, "FirstCrystal");
+            NBTUtils.remove(stack, "PendingConnect");
+            return;
+        }
+
+        connect.setTo(crystal);
+       
 
         NBTUtils.remove(stack, "FirstCrystal");
+        NBTUtils.remove(stack, "PendingConnect");
+
         stack.decrement(1);
     }
+
+
 }

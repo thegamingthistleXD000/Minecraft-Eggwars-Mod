@@ -2,7 +2,10 @@
 package org.eggwars_game.mixin.ModifierMixins;
 
 import net.minecraft.entity.MovementType;
+
+import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
 import org.eggwars_game.eggwars_mod.Eggwars;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsPlayer;
@@ -13,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(PlayerEntity.class)
 public abstract class ConnectRaySwimmingMixin {
+
 
     @Inject(
         method = "travel",
@@ -36,9 +40,7 @@ public abstract class ConnectRaySwimmingMixin {
         ci.cancel();
 
         // Forward direction follows the complete look direction,
-        // including pitch.
         Vec3d forward = player.getRotationVector();
-
         // Strafe direction follows horizontal yaw.
         double yaw = Math.toRadians(player.getYaw());
 
@@ -59,7 +61,11 @@ public abstract class ConnectRaySwimmingMixin {
         }
 
         // Movement parameters.
-        double acceleration = player.isSprinting() ? 0.03 : 0.02;
+        double movementSpeed = player.getAttributeValue(
+                EntityAttributes.GENERIC_MOVEMENT_SPEED
+        );
+
+        double acceleration = movementSpeed * (player.isSprinting() ? 1.3 : 1.0);
         double drag = 0.80;
 
         // Apply acceleration and damping.
@@ -67,9 +73,13 @@ public abstract class ConnectRaySwimmingMixin {
             .multiply(drag)
             .add(direction.multiply(acceleration));
 
+
+
         player.setVelocity(velocity);
 
         // Perform movement without vanilla fluid or gravity physics.
         player.move(MovementType.SELF, velocity);
     }
+
+
 }

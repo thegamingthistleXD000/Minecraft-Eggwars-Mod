@@ -23,6 +23,7 @@ import org.eggwars_game.eggwars_mod.modThings.Blocks.ModBlocks;
 import org.eggwars_game.network.ServerNetworkSender;
 
 
+import java.util.Objects;
 import java.util.UUID;
 
 import static org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.ChorusWarp.ChorusWarp.Mode.REVEAL;
@@ -60,10 +61,11 @@ public class WarpFruitItem extends ConsumableItem implements ModifierItem {
             return ActionResult.PASS;
         }
 
+        EggwarsPlayer eggwarsPlayer = match.getEggwarsPlayer(player);
+
         BlockState state = context.getWorld().getBlockState(pos);
 
-        if (!state.isOf(ModBlocks.CHORUS_WARP_BLOCK))
-            return ActionResult.PASS;
+        if (!state.isOf(ModBlocks.CHORUS_WARP_BLOCK)) return ActionResult.PASS;
 
         ChorusWarp warp = match.warpManager.getModifiers().stream()
                 .filter(m -> pos.equals(match.warpManager.getPosition(m)))
@@ -76,6 +78,11 @@ public class WarpFruitItem extends ConsumableItem implements ModifierItem {
                     true
             );
             return ActionResult.FAIL;
+        }
+
+        if (warp.getTeam() != eggwarsPlayer.getTeam()) {
+            player.sendMessage(Text.literal("not ur team warp !"));
+            return ActionResult.PASS;
         }
 
         // If the fruit has a stale or existing link, clear it first.
@@ -159,7 +166,15 @@ public class WarpFruitItem extends ConsumableItem implements ModifierItem {
             return;
         }
 
-        warp.useModifier(Eggwars.getEggwarsPlayer(player));
+        EggwarsPlayer eggwarsPlayer = match.getEggwarsPlayer(player);
+        if (eggwarsPlayer == null) {return;}
+
+        if (eggwarsPlayer.getTeam() != warp.getTeam()) {
+            eggwarsPlayer.getServerPlayer().sendMessage(Text.literal("Huh how did u get ur hands on enemy's warp fruit ? disallowed"));
+            return;
+        }
+
+        warp.useModifier(eggwarsPlayer);
     }
 
     private ChorusWarp getLinkedWarp(ItemStack stack, EggwarsMatch match) {

@@ -44,6 +44,9 @@ public class ChorusWarpItem extends modBlockItem implements ModifierItem{
         match.createChorusWarp(pos,match.getEggwarsPlayer(player));
     }
 
+
+    
+
     @Override
     public void onControlCrystal(EggwarsPlayer player, ControlCrystal crystal, EndCrystalEntity crystalEntity, ItemStack stack) {
 

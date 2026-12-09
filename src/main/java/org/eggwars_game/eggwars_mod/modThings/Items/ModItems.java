@@ -13,13 +13,16 @@ import org.eggwars_game.eggwars_mod.modThings.Items.ModifierItems.*;
 
 public class ModItems {
 
+    static int modMaxStack = 16;
 
-    public static final EnderSpiritItem ENDER_SPIRIT = registerItem("ender_spirit", new EnderSpiritItem(new Item.Settings().maxCount(1)));
-    public static final CrystalConnectItem CRYSTAL_CONNECT = registerItem("crystal_connect", new CrystalConnectItem(new Item.Settings().maxCount(1)));
-    public static final PearlBarrierItem PEARL_BARRIER = registerItem("pearl_barrier", new PearlBarrierItem(new Item.Settings().maxCount(1)));
-    public static final ForceFieldItem FORCE_FIELD = registerItem("force_field", new ForceFieldItem(new Item.Settings().maxCount(1)));
-    public static final ChorusWarpItem CHORUS_WARP = registerItem("chorus_warp", new ChorusWarpItem(new Item.Settings().maxCount(1)));
+    public static final EnderSpiritItem ENDER_SPIRIT = registerItem("ender_spirit", new EnderSpiritItem(new Item.Settings().maxCount(modMaxStack)));
+    public static final CrystalConnectItem CRYSTAL_CONNECT = registerItem("crystal_connect", new CrystalConnectItem(new Item.Settings().maxCount(modMaxStack)));
+    public static final PearlBarrierItem PEARL_BARRIER = registerItem("pearl_barrier", new PearlBarrierItem(new Item.Settings().maxCount(modMaxStack)));
+    public static final ForceFieldItem FORCE_FIELD = registerItem("force_field", new ForceFieldItem(new Item.Settings().maxCount(modMaxStack)));
+    public static final Item EFFECT_AURA = registerItem("effect_aura", new EffectAuraItem(new Item.Settings().maxCount(modMaxStack)));
+    public static final ChorusWarpItem CHORUS_WARP = registerItem("chorus_warp", new ChorusWarpItem(new Item.Settings().maxCount(modMaxStack)));
     public static final WarpFruitItem WARP_FRUIT = registerItem("warp_fruit", new WarpFruitItem(new Item.Settings().maxCount(64)));
+
 
     public static final modItem ENDER_SHARD =  registerItem("ender_shard", new modItem(new Item.Settings().maxCount(64)));
     public static final Item COBWEB_ARROW = registerItem(

@@ -13,12 +13,15 @@ import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.Cry
 import java.util.ArrayList;
 import java.util.Objects;
 
+import static org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.CrystalConnect.FastTravelState.disableFastTravelSpeed;
+import static org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.CrystalConnect.FastTravelState.enableFastTravelSpeed;
+
 public class EggwarsPlayer extends EggwarsEntity {
 
     int extra_lives = 1;
     @Getter private final PlayerEntity player;
 
-    @Setter @Getter boolean fastTravelling = false;
+    @Getter boolean fastTravelling = false;
 
     public EggwarsPlayer(ServerPlayerEntity player, EggwarsMatch match, EggwarsTeam team) {
         super(player,match, team);
@@ -71,6 +74,18 @@ public class EggwarsPlayer extends EggwarsEntity {
 
         FastTravelState.updateFastTravel(this);
 
+    }
+
+    public void setFastTravelling(boolean fastTravelling) {
+        if (this.fastTravelling == fastTravelling) return;
+
+        this.fastTravelling = fastTravelling;
+
+        if (fastTravelling) {
+            enableFastTravelSpeed(getServerPlayer());
+        } else {
+            disableFastTravelSpeed(getServerPlayer());
+        }
     }
 
 }

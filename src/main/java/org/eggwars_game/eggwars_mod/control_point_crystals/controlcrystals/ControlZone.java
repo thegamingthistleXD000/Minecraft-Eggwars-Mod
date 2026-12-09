@@ -3,13 +3,15 @@ package org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals;
 
 import lombok.Getter;
 import lombok.Setter;
+import net.minecraft.entity.EntityType;
 import net.minecraft.util.math.BlockPos;
-import org.eggwars_game.GUI.ControlCrystalMenu;
+import net.minecraft.world.World;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsEntity;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsTeam;
+import org.eggwars_game.eggwars_mod.modThings.Entities.ControlZoneEntity;
+import org.eggwars_game.eggwars_mod.modThings.Entities.ModEntities;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -28,73 +30,206 @@ public class ControlZone {
         this.type = t;
         this.team =  team;
         this.sources = sources;
+
+        System.out.println("controlzone created");
+
     }
 
-    public ControlZone (zonetype t, EggwarsTeam team, float r, float h, BlockPos o, Set<EggwarsEntity> sources) {
-        this(t, team,  sources);
+    @Getter @Setter private boolean active = true;
 
-        if (t != zonetype.cone) throw new IllegalArgumentException("ControlZone type must be cone");
-        this.radius = r;
-        this.height = h;
-        this.origin = o;
+
+    public void spawnEntity(
+            World world,
+            EntityType<ControlZoneEntity> entityType
+    ) {
+        entity = new ControlZoneEntity(entityType, world, this);
+
+        if (!world.isClient()) {
+            world.spawnEntity(entity);
+        }
     }
 
-    public ControlZone (zonetype t, EggwarsTeam team, float r, BlockPos o, Set<EggwarsEntity> sources) {
+    public static ControlZone cone(
+            EggwarsTeam team,
+            float r,
+            float h,
+            BlockPos o,
+            Set<EggwarsEntity> sources
+    ) {
+        ControlZone zone = new ControlZone(zonetype.cone, team, sources);
+        zone.radius = r;
+        zone.height = h;
+        zone.origin = o;
+        zone.calculateCoveredBlocks();
 
-        this(t, team,  sources);
-        if (t != zonetype.sphere) throw new IllegalArgumentException("ControlZone type must be sphere");
-
-        this.radius = r;
-        this.origin = o;
+        return zone;
     }
 
-    public ControlZone  (zonetype t, EggwarsTeam team, BlockPos c1, BlockPos c2, Set<EggwarsEntity> sources) {
-        this(t, team,  sources);
+    public static ControlZone sphere(
+            EggwarsTeam team,
+            float r,
+            BlockPos o,
+            Set<EggwarsEntity> sources
+    ) {
+        ControlZone zone = new ControlZone(zonetype.sphere, team, sources);
+        zone.radius = r;
+        zone.origin = o;
+        zone.calculateCoveredBlocks();
 
-        if (t != zonetype.cuboid) throw new IllegalArgumentException("ControlZone type must be polygon");
-        this.cornerverts[0] = c1;
-        this.cornerverts[1] = c2;
+        return zone;
+    }
+
+    public static ControlZone cuboid(
+            EggwarsTeam team,
+            BlockPos c1,
+            BlockPos c2,
+            Set<EggwarsEntity> sources
+    ) {
+        ControlZone zone = new ControlZone(zonetype.cuboid, team, sources);
+        zone.cornerverts[0] = c1;
+        zone.cornerverts[1] = c2;
+
         float length = (float)Math.abs(c1.getX() - c2.getX());
         float breadth = (float)Math.abs(c1.getZ() - c2.getZ());
         float height = (float)Math.abs(c1.getY() - c2.getY());
-        sides[0] = length; sides[1] = breadth; sides[2] =  height;
 
+        zone.sides[0] = length;
+        zone.sides[1] = breadth;
+        zone.sides[2] = height;
+        zone.calculateCoveredBlocks();
+
+        return zone;
     }
 
-    public ControlZone(zonetype t, EggwarsTeam team, List<BlockPos> vertices, Set<EggwarsEntity> sources) {
-        this(t, team,  sources);
-        if (t != zonetype.polygon) throw new IllegalArgumentException("ControlZone type must be polygon");
+    public static ControlZone polygon(
+            EggwarsTeam team,
+            List<BlockPos> vertices,
+            Set<EggwarsEntity> sources
+    ) {
+        ControlZone zone = new ControlZone(zonetype.polygon, team, sources);
+        zone.polyvertices = new ArrayList<>(vertices);
+        zone.flattenYvertices();
+        zone.calculateCoveredBlocks();
 
-        this.polyvertices = new ArrayList<>(vertices);
-        flattenYvertices();
+        return zone;
     }
 
-    public ControlZone(
-            zonetype t,
+    public static ControlZone crystalspolygon(
             EggwarsTeam team,
             List<ControlCrystal> vertices,
             Set<EggwarsEntity> sources
     ) {
-        this(t, team, sources);
-
-        if (t != zonetype.polygon)
-            throw new IllegalArgumentException("ControlZone type must be polygon");
-
-        this.polycrystals = new ArrayList<>(vertices);
-        this.polyvertices = polycrystals.stream()
+        ControlZone zone = new ControlZone(zonetype.polygon, team, sources);
+        zone.polycrystals = new ArrayList<>(vertices);
+        zone.polyvertices = zone.polycrystals.stream()
                 .map(ControlCrystal::getPosition)
                 .collect(Collectors.toCollection(ArrayList::new));
 
-        flattenYvertices();
+        zone.flattenYvertices();
+        zone.height = 15;
+
+        zone.calculateCoveredBlocks();
+
+
+
+        return zone;
     }
 
-    @Getter float radius;
-    @Getter BlockPos origin;
-    @Getter float height;
+    @Getter float radius = 0;
+    @Getter BlockPos origin = BlockPos.ORIGIN;
+    @Getter float height = 0;
     @Getter float[] sides = new float [3];
-    @Getter public List<BlockPos> polyvertices;
-    @Getter public List<ControlCrystal> polycrystals;
+    @Getter public List<BlockPos> polyvertices = new ArrayList<>();
+    @Getter public List<ControlCrystal> polycrystals = new  ArrayList<>();
 
+    @Getter
+    private ControlZoneEntity entity;
+
+
+
+
+    @Getter
+    private List<BlockPos> coveredBlocks = new ArrayList<>();
+
+
+
+    public void calculateCoveredBlocks() {
+        coveredBlocks.clear();
+
+        switch (type) {
+            case cone -> calculateConeBlocks();
+            case polygon -> calculatePolygonBlocks();
+            // Add sphere, cuboid and cylinder when their containment methods exist.
+        }
+
+
+    }
+
+    private void calculateConeBlocks() {
+        int r = (int) Math.ceil(radius);
+        int h = (int) Math.ceil(height);
+
+        for (int x = origin.getX() - r; x <= origin.getX() + r; x++) {
+            for (int y = origin.getY(); y <= origin.getY() + h; y++) {
+                for (int z = origin.getZ() - r; z <= origin.getZ() + r; z++) {
+                    BlockPos pos = new BlockPos(x, y, z);
+
+                    if (containsBlockCone(pos)) {
+                        coveredBlocks.add(pos);
+                    }
+                }
+            }
+        }
+    }
+
+    private void calculatePolygonBlocks() {
+        if (polyvertices == null || polyvertices.isEmpty()) return;
+
+        int minX = polyvertices.stream().mapToInt(BlockPos::getX).min().orElseThrow();
+        int maxX = polyvertices.stream().mapToInt(BlockPos::getX).max().orElseThrow();
+        int minZ = polyvertices.stream().mapToInt(BlockPos::getZ).min().orElseThrow();
+        int maxZ = polyvertices.stream().mapToInt(BlockPos::getZ).max().orElseThrow();
+
+        int topY = polyvertices.getFirst().getY();
+
+        for (int y = topY - (int) height; y <= topY; y++) {
+            for (int x = minX; x <= maxX; x++) {
+                for (int z = minZ; z <= maxZ; z++) {
+                    BlockPos pos = new BlockPos(x, y, z);
+
+                    if (containsBlockPolygon(pos) || isPolygonBoundaryBlock(pos)) {
+                        coveredBlocks.add(pos);
+                    }
+                }
+            }
+        }
+    }
+
+    private boolean isPolygonBoundaryBlock(BlockPos pos) {
+        double px = pos.getX() + 0.5;
+        double pz = pos.getZ() + 0.5;
+
+        for (int i = 0; i < polyvertices.size(); i++) {
+            BlockPos a = polyvertices.get(i);
+            BlockPos b = polyvertices.get((i + 1) % polyvertices.size());
+
+            double ax = a.getX() + 0.5;
+            double az = a.getZ() + 0.5;
+            double bx = b.getX() + 0.5;
+            double bz = b.getZ() + 0.5;
+
+            double cross = (px - ax) * (bz - az) - (pz - az) * (bx - ax);
+
+            if (Math.abs(cross) > 0.5) continue;
+
+            double dot = (px - ax) * (bx - ax) + (pz - az) * (bz - az);
+            double lengthSquared = (bx - ax) * (bx - ax) + (bz - az) * (bz - az);
+
+            if (dot >= 0 && dot <= lengthSquared) return true;
+        }
+
+        return false;
+    }
 
 
     public void flattenYvertices (){
@@ -114,8 +249,17 @@ public class ControlZone {
     }
 
     public boolean containsBlockPolygon(BlockPos pos) {
-        if (type != zonetype.polygon) {return false;}
-        if (!polyvertices.isEmpty()) {return false;}
+        if (type != zonetype.polygon) return false;
+        if (polyvertices == null || polyvertices.isEmpty()) return false;
+
+        int topY = polyvertices.getFirst().getY();
+        int bottomY = topY - (int) height;
+
+        // Check vertical range
+        if (pos.getY() < bottomY || pos.getY() > topY) {
+            return false;
+        }
+
         double x = pos.getX() + 0.5;
         double z = pos.getZ() + 0.5;
 
@@ -131,13 +275,9 @@ public class ControlZone {
             double xj = polyvertices.get(j).getX();
             double zj = polyvertices.get(j).getZ();
 
-            // Does the edge cross the horizontal ray from (x,z)?
             if ((zi > z) != (zj > z)) {
-
                 double intersectionX =
-                        xi + (z - zi)
-                                * (xj - xi)
-                                / (zj - zi);
+                        xi + (z - zi) * (xj - xi) / (zj - zi);
 
                 if (x < intersectionX) {
                     inside = !inside;

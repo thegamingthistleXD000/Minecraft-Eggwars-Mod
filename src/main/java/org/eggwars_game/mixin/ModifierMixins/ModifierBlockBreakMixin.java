@@ -8,6 +8,7 @@ import net.minecraft.world.World;
 import org.eggwars_game.eggwars_mod.Eggwars;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsMatch;
 import org.eggwars_game.eggwars_mod.modThings.Blocks.ChorusWarpBlock;
+import org.eggwars_game.eggwars_mod.modThings.Blocks.EffectAuraBlock;
 import org.eggwars_game.eggwars_mod.modThings.Blocks.ForceFieldBlock;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -40,10 +41,11 @@ public class ModifierBlockBreakMixin {
         Block block = oldState.getBlock();
 
         if (block instanceof ChorusWarpBlock) {
-            System.out.println("warp broken");
             match.removeChorusWarp(pos);
         } else if (block instanceof ForceFieldBlock) {
             match.removeForceField(pos);
+        } else if (block instanceof EffectAuraBlock) {
+            match.removeEffectAura(pos);
         }
     }
 }

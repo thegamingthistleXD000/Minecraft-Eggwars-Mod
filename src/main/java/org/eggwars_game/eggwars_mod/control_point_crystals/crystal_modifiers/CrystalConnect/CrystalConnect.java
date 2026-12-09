@@ -2,7 +2,6 @@ package org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.Cr
 
 
 import lombok.Getter;
-import lombok.Setter;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
@@ -12,8 +11,10 @@ import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsMatch;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsPlayer;
 import org.eggwars_game.eggwars_mod.Utils.RayCast;
 import org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals.ControlCrystal;
+import org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals.ControlZone;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.Modifier;
 import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.modifiers;
+import org.eggwars_game.eggwars_mod.modThings.Entities.ModifierEntities.CrystalConnectEntity;
 
 import java.util.*;
 
@@ -24,9 +25,16 @@ public class CrystalConnect extends Modifier {
     public void register(EggwarsMatch match) {
         super.register(match);
         match.connectManager.addModifier(() -> this, getPosition());
+
+        connectEntity = (CrystalConnectEntity) spawnModifierEntity();
+        connectEntity.setAnchor(controlCrystal.getPosition());
     }
 
     @Getter private boolean pathisclear = true;
+    @Getter private CrystalConnectEntity connectEntity;
+
+    @Getter private boolean setup = false;
+
 
     public CrystalConnect(EggwarsPlayer player, ControlCrystal ccA, ControlCrystal ccB) {
         super(ccB.getPosition(), modifiers.mods.CrystalConnect, player);
@@ -40,8 +48,18 @@ public class CrystalConnect extends Modifier {
 
     @Override
     public void tick() {
-        checkObstruction(world);
 
+        for (ControlZone zone : match.getControlZones()){
+            if (zone.getPolycrystals().contains(getTo()) || zone.getPolycrystals().contains(getFrom())) {
+                zone.setActive(checkObstruction(world));
+            }
+        }
+
+    }
+
+    public void setup(){
+        setup = true;
+        match.checkZoneChanges(this);
     }
 
     @Override public List<? extends Enum<?>> getAvailableModes() {
@@ -53,20 +71,21 @@ public class CrystalConnect extends Modifier {
     }
 
     @Override public void setMode(Enum<?> mode) {
+        System.out.println("connect mode changed to " + mode);
         this.mode = (Mode) mode;
         onModeChange();
     }
 
 
     public void onModeChange(){
-            match.CheckNewControlZones(this);
+            match.checkZoneChanges(this);
     }
 
     public enum Mode {Fast_Travel, Control_Zone}
-    @Setter @Getter private Mode mode = Mode.Fast_Travel;
+    @Getter private Mode mode = Mode.Fast_Travel;
 
-    private final ControlCrystal linkedCrystalsender;
-    private final ControlCrystal linkedCrystalreciever;
+    private ControlCrystal linkedCrystalsender;
+    private ControlCrystal linkedCrystalreciever;
 
     public boolean checkObstruction(World world) {
         return pathisclear = RayCast.getRayObstructions(
@@ -84,6 +103,23 @@ public class CrystalConnect extends Modifier {
 
     public ControlCrystal getTo(){
         return linkedCrystalreciever;
+    }
+
+    public void setFrom(ControlCrystal crystal){
+        linkedCrystalsender = crystal;
+        connectEntity.setFromPos(crystal.getPosition());
+
+        match.addLink(linkedCrystalsender, linkedCrystalreciever);
+
+    }
+
+    public void setTo(ControlCrystal crystal){
+        linkedCrystalreciever = crystal;
+        connectEntity.setToPos(crystal.getPosition());
+
+        match.addLink(linkedCrystalsender, linkedCrystalreciever);
+        setup();
+
     }
 
 
@@ -148,7 +184,8 @@ public class CrystalConnect extends Modifier {
 
 
     public static List<List<ControlCrystal>> findCrystalLoops(
-            Collection<CrystalConnect> connections, ControlCrystal target
+            Collection<CrystalConnect> connections,
+            ControlCrystal target
     ) {
         Map<ControlCrystal, Set<ControlCrystal>> graph = new HashMap<>();
 
@@ -160,18 +197,17 @@ public class CrystalConnect extends Modifier {
         List<List<ControlCrystal>> loops = new ArrayList<>();
         Set<Set<ControlCrystal>> found = new HashSet<>();
 
-        for (ControlCrystal start : graph.keySet()) {
-            findLoopsDFS(
-                    start,
-                    start,
-                    target,
-                    graph,
-                    new ArrayList<>(),
-                    new HashSet<>(),
-                    loops,
-                    found
-            );
-        }
+        findLoopsDFS(
+                target,
+                target,
+                target,
+                graph,
+                connections,
+                new ArrayList<>(),
+                new HashSet<>(),
+                loops,
+                found
+        );
 
         return loops;
     }
@@ -181,6 +217,7 @@ public class CrystalConnect extends Modifier {
             ControlCrystal target,
             ControlCrystal current,
             Map<ControlCrystal, Set<ControlCrystal>> graph,
+            Collection<CrystalConnect> connects,
             List<ControlCrystal> path,
             Set<ControlCrystal> visited,
             List<List<ControlCrystal>> loops,
@@ -199,12 +236,21 @@ public class CrystalConnect extends Modifier {
             }
         } else {
             for (ControlCrystal next : graph.getOrDefault(current, Set.of())) {
-                if (!visited.contains(next)) {
-                    findLoopsDFS(
-                            start, target, next, graph,
-                            path, visited, loops, found
-                    );
-                }
+
+                if (visited.contains(next)) continue;
+
+                boolean validEdge = connects.stream().anyMatch(connect ->
+                        connect.getFrom().equals(current)
+                                && connect.getTo().equals(next)
+                                && connect.getMode() == CrystalConnect.Mode.Control_Zone
+                );
+
+                if (!validEdge) continue;
+
+                findLoopsDFS(
+                        start, target, next, graph, connects,
+                        path, visited, loops, found
+                );
             }
         }
 

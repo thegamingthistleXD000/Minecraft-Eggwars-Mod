@@ -4,6 +4,8 @@
   "package": "org.eggwars_game.eggwars.client.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "EndCrystalEntityRendererMixin",
+    "EnderDragonEntityRendererMixin",
     "MinecraftClientMixin"
   ],
   "injectors": {

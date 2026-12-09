@@ -148,7 +148,7 @@ public class EggwarsMatchCommands {
             return 0;
         }
 
-        EggwarsMatch match = Eggwars.startMatch(name, entity.getBlockPos());
+        EggwarsMatch match = Eggwars.startMatch(name, entity.getBlockPos(), source.getWorld());
 
         source.sendFeedback(
             () -> Text.literal("Started a new Eggwars match."),

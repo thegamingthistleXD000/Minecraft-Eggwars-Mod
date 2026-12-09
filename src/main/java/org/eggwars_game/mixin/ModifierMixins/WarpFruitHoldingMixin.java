@@ -9,6 +9,9 @@ import org.eggwars_game.eggwars_mod.Eggwars;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsMatch;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsPlayer;
 import org.eggwars_game.eggwars_mod.Utils.NBTUtils;
+import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.ChorusWarp.ChorusWarp;
+import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.Modifier;
+import org.eggwars_game.eggwars_mod.modThings.Entities.ModifierEntities.ChorusWarpEntity;
 import org.eggwars_game.eggwars_mod.modThings.Items.ModifierItems.WarpFruitItem;
 import org.eggwars_game.network.ServerNetworkSender;
 import org.spongepowered.asm.mixin.Mixin;
@@ -107,8 +110,20 @@ public abstract class WarpFruitHoldingMixin {
 
         eggwars$stopPreviousWarp(eggwarsPlayer);
 
-        if (currentWarpId != null) {
-            ServerNetworkSender.sendHoldingWarpFruit(eggwarsPlayer, currentWarpId);
+        EggwarsMatch match = eggwarsPlayer.getMatch();
+
+        ChorusWarpEntity warpEntity = null;
+
+        if (match != null) {
+            Modifier modifier = match.modManager.getModifier(currentWarpId);
+
+            if (modifier instanceof ChorusWarp chorusWarp) {
+                warpEntity = chorusWarp.getWarpEntity();
+            }
+        }
+
+        if (warpEntity != null) {
+            warpEntity.setHeldBy(player.getUuid(), true);
         }
 
         eggwars$previousWarpId = currentWarpId;
@@ -118,11 +133,18 @@ public abstract class WarpFruitHoldingMixin {
     private void eggwars$stopPreviousWarp(EggwarsPlayer eggwarsPlayer) {
         if (eggwars$previousWarpId == null) return;
 
-        if (eggwarsPlayer != null) {
-            ServerNetworkSender.sendStopHoldingWarpFruit(
-                    eggwarsPlayer,
-                    eggwars$previousWarpId
-            );
+        EggwarsMatch match = eggwarsPlayer.getMatch();
+
+        if (match != null) {
+            Modifier modifier = match.modManager.getModifier(eggwars$previousWarpId);
+
+            if (modifier instanceof ChorusWarp chorusWarp) {
+                ChorusWarpEntity warpEntity = chorusWarp.getWarpEntity();
+
+                if (warpEntity != null) {
+                    warpEntity.setHeldBy(eggwarsPlayer.getServerPlayer().getUuid(), false);
+                }
+            }
         }
 
         eggwars$previousWarpId = null;

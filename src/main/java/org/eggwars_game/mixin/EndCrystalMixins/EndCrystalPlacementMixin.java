@@ -12,7 +12,7 @@ import net.minecraft.world.World;
 import org.eggwars_game.eggwars_mod.Eggwars;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsMatch;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsTeam;
-import org.eggwars_game.eggwars_mod.control_point_crystals.SpecialSpot;
+import org.eggwars_game.eggwars_mod.control_point_crystals.SpecialSpots.*;
 import org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals.ControlCrystal;
 import org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals.Crystals.IndestructibleCrystal;
 import org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals.Crystals.ModifierCrystal;
@@ -30,71 +30,112 @@ import java.util.Set;
 @Mixin(EndCrystalItem.class)
     public class EndCrystalPlacementMixin {
 
-        @Inject(
-                method = "useOnBlock",
-                at = @At(
-                        value = "INVOKE",
-                        target = "Lnet/minecraft/world/World;spawnEntity(Lnet/minecraft/entity/Entity;)Z",
-                        shift = At.Shift.AFTER
-                ),
-                locals = LocalCapture.CAPTURE_FAILHARD
-        )
-        private void eggwars$crystalPlaced(
-                ItemUsageContext context, CallbackInfoReturnable<ActionResult> cir, World world, BlockPos blockPos, BlockState blockState, BlockPos blockPos2, double d, double e, double f, List list, EndCrystalEntity endCrystalEntity
-        ) {
+    @Inject(
+            method = "useOnBlock",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/World;spawnEntity(Lnet/minecraft/entity/Entity;)Z",
+                    shift = At.Shift.AFTER
+            ),
+            locals = LocalCapture.CAPTURE_FAILHARD
+    )
+    private void eggwars$crystalPlaced(
+            ItemUsageContext context, CallbackInfoReturnable<ActionResult> cir, World world, BlockPos blockPos, BlockState blockState, BlockPos blockPos2, double d, double e, double f, List list, EndCrystalEntity endCrystalEntity
+    ) {
 
-            if (!(context.getPlayer() instanceof ServerPlayerEntity player)) {
-                return;
+        if (!(context.getPlayer() instanceof ServerPlayerEntity player)) {
+            return;
+        }
+
+        if (!player.getCommandTags().contains("eggwars")) {
+            player.sendMessage(Text.literal("no eggwars tag"), false);
+            return;
+        }
+
+        EggwarsMatch match = Eggwars.getMatch(player);
+
+        if (match == null) {
+            return;
+        }
+
+        var blockSpots = match.getSpots(blockPos2);
+
+// Find the control spot
+        ControlSpot controlSpot = blockSpots.stream()
+                .filter(ControlSpot.class::isInstance)
+                .map(ControlSpot.class::cast)
+                .findFirst()
+                .orElse(null);
+
+        if (controlSpot == null) {
+            player.sendMessage(Text.literal("not special spot!"), false);
+            return;
+        }
+
+        EggwarsTeam team = Eggwars.getEggwarsPlayer(player).getTeam();
+
+        ControlCrystal controlcrystal = (ControlCrystal) match.addControlEntity(
+                endCrystalEntity,
+                team,
+                controlSpot.getRadius(),
+                controlSpot.getHeight()
+        );
+
+
+
+        controlcrystal.addComponent(new ModifierCrystal(controlcrystal));
+
+        player.sendMessage(Text.literal("added controlcrystal"), false);
+
+// Resource crystal
+        ResourceSpot resourceSpot = blockSpots.stream()
+                .filter(ResourceSpot.class::isInstance)
+                .map(ResourceSpot.class::cast)
+                .findFirst()
+                .orElse(null);
+
+        if (resourceSpot != null) {
+            controlcrystal.addComponent(new ResourceCrystal(controlcrystal));
+
+            ResourceCrystal resourceCrystal =
+                    controlcrystal.getComponent(ResourceCrystal.class);
+
+            if (resourceSpot.getResources().contains(ResourceSpot.Resources.Iron)) {
+                resourceCrystal.setIron_rate(2);
             }
 
-            if (!player.getCommandTags().contains("eggwars")) {
-                player.sendMessage(Text.literal("no eggwars tag"), false);
-                return;
+            if (resourceSpot.getResources().contains(ResourceSpot.Resources.Gold)) {
+                resourceCrystal.setGold_rate(5);
             }
 
-            EggwarsMatch match = Eggwars.getMatch(player);
-            Set<SpecialSpot> blockSpots = match.getSpots(blockPos2);
-
-            if (!blockSpots.contains(SpecialSpot.Control)) {
-                player.sendMessage(Text.literal("not special spot!"), false);
-                return;
+            if (resourceSpot.getResources().contains(ResourceSpot.Resources.Diamond)) {
+                resourceCrystal.setDiamond_rate(20);
             }
 
-            
-            EggwarsTeam team = Eggwars.getEggwarsPlayer(player).getTeam();
-            
-
-            ControlCrystal controlcrystal =
-                    (ControlCrystal) match.addEntity(
-                            endCrystalEntity,
-                            team
-                    );
-            controlcrystal.addComponent(new ModifierCrystal(controlcrystal));
-            player.sendMessage(Text.literal("added controlcrystal"), false);
-
-
-            if (blockSpots.contains(SpecialSpot.Iron)||blockSpots.contains(SpecialSpot.Gold)||blockSpots.contains(SpecialSpot.Diamond)||blockSpots.contains(SpecialSpot.Emerald)) {
-                controlcrystal.addComponent(new ResourceCrystal(controlcrystal));
-                if (blockSpots.contains(SpecialSpot.Iron)) {
-                    controlcrystal.getComponent(ResourceCrystal.class).setIron_rate(2);
-                }
-                if (blockSpots.contains(SpecialSpot.Gold)) {
-                    controlcrystal.getComponent(ResourceCrystal.class).setGold_rate(5);
-                }
-                if  (blockSpots.contains(SpecialSpot.Diamond)) {
-                    controlcrystal.getComponent(ResourceCrystal.class).setDiamond_rate(20);
-                }
-                if  (blockSpots.contains(SpecialSpot.Emerald)) {
-                    controlcrystal.getComponent(ResourceCrystal.class).setEmerald_rate(30);
-                }
-            }
-
-            if (blockSpots.contains(SpecialSpot.Game)) {
-                controlcrystal.addComponent(new IndestructibleCrystal(controlcrystal));
-            }
-            if  (blockSpots.contains(SpecialSpot.Spawn)) {
-                controlcrystal.addComponent(new SpawnCrystal(controlcrystal));
+            if (resourceSpot.getResources().contains(ResourceSpot.Resources.Emerald)) {
+                resourceCrystal.setEmerald_rate(30);
             }
         }
 
+// Miscellaneous spots
+        MiscSpot miscSpot = blockSpots.stream()
+                .filter(MiscSpot.class::isInstance)
+                .map(MiscSpot.class::cast)
+                .findFirst()
+                .orElse(null);
+
+        if (miscSpot != null) {
+            if (miscSpot.getSpotType() == SpecialSpot.Spots.Game) {
+                controlcrystal.addComponent(
+                        new IndestructibleCrystal(controlcrystal)
+                );
+            }
+        }
+
+// Control spot properties
+        if (controlSpot.isSpawn()) {
+            controlcrystal.addComponent(new SpawnCrystal(controlcrystal));
+        }
+
     }
+}

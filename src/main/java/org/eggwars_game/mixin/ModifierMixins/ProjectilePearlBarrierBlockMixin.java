@@ -29,8 +29,9 @@ public abstract class ProjectilePearlBarrierBlockMixin {
             return;
 
        EggwarsMatch match = Eggwars.getMatch(projectile);
-        if (match == null)
+        if (match == null) {
             return;
+        }
 
 
 

@@ -9,7 +9,14 @@ import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsMatch;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsTeam;
 import org.eggwars_game.eggwars_mod.MainGameplay.EggwarsPlayer;
 import org.eggwars_game.eggwars_mod.control_point_crystals.controlcrystals.ControlCrystal;
-import org.eggwars_game.eggwars_mod.modThings.Entities.ModifierEntity;
+import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.ChorusWarp.ChorusWarp;
+import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.CrystalConnect.CrystalConnect;
+import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.EffectAura.EffectAura;
+import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.EnderSpirit.EnderSpirit;
+import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.ForceField.ForceField;
+import org.eggwars_game.eggwars_mod.control_point_crystals.crystal_modifiers.PearlBarrier.PearlBarrier;
+import org.eggwars_game.eggwars_mod.modThings.Entities.ModEntities;
+import org.eggwars_game.eggwars_mod.modThings.Entities.ModifierEntities.*;
 
 import java.util.List;
 import java.util.Objects;
@@ -25,13 +32,53 @@ public abstract class Modifier {
     @Getter protected EggwarsTeam team;
     protected World world;
 
-
     @Getter
     modifiers.mods mod;
     
     private boolean active = true;
 
     @Getter private ModifierEntity modifierEntity;
+    public ModifierEntity spawnModifierEntity() {
+
+        ModifierEntity entity = switch (mod) {
+            case EnderSpirit -> new EnderSpiritEntity(
+                    ModEntities.ENDER_SPIRIT, world, (EnderSpirit) this
+            );
+
+            case PearlBarrier -> new PearlBarrierEntity(
+                    ModEntities.PEARL_BARRIER, world, (PearlBarrier) this
+            );
+
+            case CrystalConnect -> new CrystalConnectEntity(
+                    ModEntities.CRYSTAL_CONNECT_ENTITY, world, (CrystalConnect) this
+            );
+
+            case ForceField -> new ForceFieldEntity(
+                    ModEntities.FORCE_FIELD, world, (ForceField) this
+            );
+
+            case EffectAura -> new EffectAuraEntity(
+                    ModEntities.EFFECT_AURA, world, (EffectAura) this
+            );
+
+            case ChorusWarp -> new ChorusWarpEntity(
+                    ModEntities.CHORUS_WARP, world, (ChorusWarp) this
+            );
+
+            // Add the remaining modifier entity types here.
+
+            default -> null;
+        };
+
+        if (entity == null) return null;
+
+        world.spawnEntity(entity);
+
+        modifierEntity = entity;
+
+        return entity;
+    }
+
 
     protected Modifier(BlockPos position, modifiers.mods m, EggwarsPlayer player) {
         modifierID = UUID.randomUUID();
