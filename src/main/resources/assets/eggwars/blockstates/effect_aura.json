@@ -1,0 +1,30 @@
+{
+    "variants": {
+        "facing=down": {
+            "model": "eggwars:block/effect_aura",
+            "x": 180
+        },
+        "facing=up": {
+            "model": "eggwars:block/effect_aura"
+        },
+        "facing=north": {
+            "model": "eggwars:block/effect_aura",
+            "x": 90
+        },
+        "facing=south": {
+            "model": "eggwars:block/effect_aura",
+            "x": 90,
+            "y": 180
+        },
+        "facing=west": {
+            "model": "eggwars:block/effect_aura",
+            "x": 90,
+            "y": 270
+        },
+        "facing=east": {
+            "model": "eggwars:block/effect_aura",
+            "x": 90,
+            "y": 90
+        }
+    }
+}
